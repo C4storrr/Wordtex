@@ -1,627 +1,220 @@
-<!DOCTYPE html>
-<html lang="es" data-tema="oscuro">
+<!doctype html>
+<html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Banco de problemas</title>
-
-  <meta name="description" content="Banco de problemas organizado por asignatura y tema, con fórmulas LaTeX, diagramas TikZ y un modo estudio tipo tarjetas. Guarda en la nube y funciona sin conexión." />
-  <meta name="author" content="aroberto-ux" />
-  <meta name="theme-color" id="theme-color" content="#000000" />
-  <meta name="color-scheme" content="light dark" />
-
-  <!-- Compartir (Open Graph / Twitter). Las redes sociales exigen imagen PNG
-       y, casi siempre, URL ABSOLUTA. Están fijadas a la publicación actual en
-       GitHub Pages; si cambias de dominio, actualiza og:url y las dos imágenes. -->
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Banco de problemas" />
-  <meta property="og:title" content="Banco de problemas" />
-  <meta property="og:description" content="Organiza problemas por asignatura y tema, con fórmulas LaTeX, diagramas TikZ y modo estudio. Guarda en la nube y funciona sin conexión." />
-  <meta property="og:locale" content="es_ES" />
-  <meta property="og:url" content="https://aroberto-ux.github.io/Wordtex/" />
-  <meta property="og:image" content="https://aroberto-ux.github.io/Wordtex/assets/og-image.png" />
-  <meta property="og:image:type" content="image/png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Banco de problemas" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Banco de problemas" />
-  <meta name="twitter:description" content="Organiza problemas por asignatura y tema, con fórmulas LaTeX, diagramas TikZ y modo estudio." />
-  <meta name="twitter:image" content="https://aroberto-ux.github.io/Wordtex/assets/og-image.png" />
-
-  <!-- Favicon e instalación (PWA) -->
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="manifest" href="manifest.webmanifest" />
-
-  <!-- Tipografías del portafolio: Inter (texto y títulos) + IBM Plex Mono
-       (etiquetas entre corchetes). Las pilas del CSS mantienen la app legible
-       sin conexión. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-
-  <!-- styles.css conserva la estructura funcional; portfolio-theme.css aplica
-       el lenguaje visual del portafolio sin cambiar IDs, estados ni accesibilidad. -->
-  <link rel="stylesheet" href="assets/styles.css" />
-  <link rel="stylesheet" href="assets/portfolio-theme.css?v=2026.12-detalle2" />
-
-  <!-- MathJax renderiza las fórmulas del enunciado, la respuesta y los
-       textos matemáticos dentro de los diagramas SVG locales. -->
-  <script>
-    window.MathJax = {
-      tex: { inlineMath: [["\\(", "\\)"], ["$", "$"]], displayMath: [["\\[", "\\]"], ["$$", "$$"]] },
-      options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre"] },
-      // Fórmulas un poco más pequeñas para igualar la altura de la letra de Inter
-      chtml: { matchFontHeight: true, scale: 0.94 }
-    };
-  </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"
-          onerror="window.__mathFallo=true;document.documentElement.setAttribute('data-math','fallo');console.error('No se pudo cargar MathJax desde el CDN')"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estudio de videos</title>
+  <meta name="description" content="Crea videos para TikTok y YouTube a partir de un guion: pizarra animada, maqueta en miniatura y recortes de papel.">
+  <meta name="app-version" content="2026.12.19-a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Montserrat:wght@400;600;700&family=Playfair+Display:wght@400;700&family=Lora:wght@400;600&family=Roboto+Slab:wght@400;700&family=Space+Grotesk:wght@400;600;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css?v=2026.12.19-a">
+  <link rel="stylesheet" href="slide.css?v=2026.12.19-a">
+  <link rel="stylesheet" href="styles.css?v=2026.12.19-a">
+  <script defer src="vendor/katex/katex.min.js?v=2026.12.19-a"></script>
+  <script defer src="vendor/katex/mhchem.min.js?v=2026.12.19-a"></script>
+  <script type="module" src="app.js?v=2026.12.19-a"></script>
 </head>
-<body data-editor="no">
-  <!-- Fondo decorativo: retícula tenue, brillos difusos y grano (solo estética) -->
-  <div class="fondo-deco" aria-hidden="true">
-    <span class="fondo-reticula"></span>
-    <span class="fondo-brillo fondo-brillo-1"></span>
-    <span class="fondo-brillo fondo-brillo-2"></span>
-    <span class="fondo-brillo fondo-brillo-3"></span>
-    <span class="fondo-grano"></span>
+<body>
+
+<div id="banner-local" class="banner" hidden>
+  <span>Modo local: los cambios se guardan solo en este navegador. Configura Firebase (ver README) para editar entre varias personas.</span>
+  <button class="btn-icono" id="banner-cerrar" aria-label="Cerrar aviso">×</button>
+</div>
+
+<!-- Inicio de sesión (solo si autenticacion = 'google') -->
+<main id="vista-login" class="centrado" hidden>
+  <div class="tarjeta-login">
+    <h1>Estudio de videos</h1>
+    <p>Inicia sesión para ver y editar los proyectos compartidos.</p>
+    <button class="btn primario grande" id="btn-google">Continuar con Google</button>
   </div>
-  <header class="site-header" id="site-header">
-    <div class="header-top">
-      <div class="nav-izq">
-        <a href="#" class="marca" data-ir="inicio">banco de problemas</a>
-        <nav class="nav-links" aria-label="Secciones">
-          <a href="#" data-ir="asignaturas">Asignaturas</a>
-          <a href="#" data-ir="estadisticas">Estadísticas</a>
-          <a href="#" data-ir="como-funciona">Cómo funciona</a>
-        </nav>
-      </div>
-      <div class="header-acciones">
-        <span id="estado-nube" class="estado-nube" data-modo="conectando" title="Estado de almacenamiento"></span>
-        <span id="sesion-chip" class="chip-sesion" hidden></span>
-        <button type="button" id="btn-login" class="btn btn-sutil btn-peq" hidden>Iniciar sesión con Google</button>
-        <button type="button" id="btn-logout" class="link-btn" hidden>Salir</button>
-        <button type="button" id="theme-toggle" class="icon-btn" aria-label="Cambiar tema" title="Cambiar tema">
-          <svg class="ico-luna" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-          <svg class="ico-sol" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        </button>
-        <button type="button" id="btn-menu" class="btn-menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu-overlay">
-          <span></span><span></span>
-        </button>
-      </div>
+</main>
+
+<!-- Lista -->
+<main id="vista-lista" hidden>
+  <header class="lista-top">
+    <h1 id="lista-titulo">Estudio de videos</h1>
+    <div class="lista-acciones">
+      <button class="btn" id="btn-importar" title="Abrir una animación o una presentación guardada en .json">Importar JSON</button>
+      <button class="btn" id="btn-nueva-anim" title="Crear una animación stop motion de papel recortado">🎞 Animación a mano</button>
+      <button class="btn" id="btn-nueva">＋ Presentación</button>
     </div>
   </header>
-
-  <!-- Menú a pantalla completa (como el del portafolio). Cada enlace dispara
-       el botón real de la app, así que no duplica lógica. -->
-  <div id="menu-overlay" class="menu-overlay" aria-hidden="true">
-    <div class="menu-fondo" data-cerrar-menu></div>
-    <div class="menu-contenido">
-      <nav class="menu-links" aria-label="Menú">
-        <a href="#" data-ir="inicio">Inicio</a>
-        <a href="#" data-ir="asignaturas">Asignaturas</a>
-        <a href="#" data-ir="estadisticas">Estadísticas</a>
-        <a href="#" data-ir="exportar">Exportar todo</a>
-        <a href="#" data-ir="importar" class="solo-editor">Importar respaldo</a>
-        <a href="#" data-ir="papelera" class="solo-editor">Papelera</a>
-      </nav>
-      <div class="menu-sociales">
-        <a href="#" data-ir="tema">[ Cambiar tema ]</a>
-        <a href="#" data-ir="como-funciona">[ Cómo funciona ]</a>
-        <a href="https://www.mathjax.org/" target="_blank" rel="noopener">[ MathJax ]</a>
-        <a href="https://github.com/aroberto-ux/Wordtex" target="_blank" rel="noopener">[ GitHub ]</a>
-      </div>
+  <section class="motores-zona" aria-labelledby="t-motores">
+    <h2 id="t-motores">Crea un video para TikTok o YouTube</h2>
+    <p>Elige un estilo. Escribe el guion o pídeselo a una IA con la guía, añade tu voz y descarga el video.</p>
+    <div class="motores">
+      <article class="motor">
+        <a class="motor-abrir" href="pizarra/"><span class="motor-icono" aria-hidden="true">✏️</span><b>Pizarra</b><span>Explica algo dibujándolo con tiza, al ritmo de tu voz.</span><small>TikTok · YouTube</small></a>
+        <button class="btn" data-guia="pizarra" title="Copia las instrucciones para que una IA escriba el guion">Copiar guía para la IA</button>
+      </article>
+      <article class="motor">
+        <a class="motor-abrir" href="maqueta/"><span class="motor-icono" aria-hidden="true">🏙</span><b>Maqueta 3D</b><span>Historias, noticias y explicaciones en un mundo de papel en 3D, con giros de cámara y trece perspectivas.</span><small>TikTok · YouTube</small></a>
+        <button class="btn" data-guia="maqueta" title="Copia las instrucciones para que una IA escriba el guion">Copiar guía para la IA</button>
+      </article>
+      <article class="motor">
+        <a class="motor-abrir" href="taller/"><span class="motor-icono" aria-hidden="true">✂</span><b>Taller de recortes</b><span>Personajes de papel recortado que caminan y hablan. El video se descarga desde el editor.</span><small>YouTube</small></a>
+        <button class="btn" data-guia="taller" title="Copia las instrucciones para que una IA escriba el guion">Copiar guía para la IA</button>
+      </article>
     </div>
-  </div>
+  </section>
+  <h2 class="lista-sub">Proyectos guardados</h2>
+  <p id="lista-vacia" class="vacio" hidden>Todavía no hay proyectos. Aquí aparecen las animaciones a mano, las del taller de recortes y las presentaciones.</p>
+  <section id="rejilla" class="rejilla" aria-live="polite"></section>
+  <input type="file" id="input-importar" accept="application/json,.json" hidden>
+  <p class="version" id="version" title="Versión de la página (útil si algo falla)"></p>
+</main>
 
-  <p id="banner-acceso" class="banner-acceso" role="status" hidden></p>
+<!-- Editor -->
+<div id="vista-editor" hidden>
+  <header class="ed-top">
+    <button class="btn-icono" id="btn-volver" aria-label="Volver a la lista" title="Volver a la lista">←</button>
+    <input id="ed-titulo" class="ed-titulo" type="text" maxlength="120" aria-label="Título del proyecto" spellcheck="false">
+    <span id="ed-estado" class="ed-estado" role="status"></span>
+    <span class="espacio"></span>
+    <div id="ed-presencia" class="presencia" aria-label="Personas conectadas"></div>
+    <button class="btn-icono" id="btn-deshacer" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
+    <button class="btn-icono" id="btn-rehacer" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
+    <button class="btn" id="btn-json" title="Ver y editar el JSON de toda la presentación">{ } JSON</button>
+    <button class="btn" id="btn-compartir">Compartir</button>
+    <button class="btn" id="btn-stop" title="Stop motion: línea de tiempo de fotogramas, papel cebolla, reproducir y exportar video">🎞 Stop motion</button>
+    <button class="btn" id="btn-exportar">Exportar ▾</button>
+    <button class="btn primario" id="btn-presentar">▶ Presentar</button>
+    <button class="btn-icono solo-movil" id="btn-panel" aria-label="Propiedades">⚙</button>
+  </header>
 
-  <main class="wrap" id="contenido">
-    <!-- Vista: asignaturas -->
-    <section id="vista-asignaturas">
-      <div class="hero" id="hero">
-        <svg class="hero-lineas" viewBox="0 0 1440 1024" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <line x1="720.854" y1="-536" x2="720.854" y2="1127.17" />
-          <line x1="-0.845764" y1="710.497" x2="1439.5" y2="-121.088" />
-          <line x1="1439.49" y1="712.252" x2="721.495" y2="291.863" />
-        </svg>
-        <!-- Fondo del hero: hojas de oxalis (SVG propio) y hojas sueltas sembradas por js/animaciones.js -->
-        <div class="hero-planta" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 448" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false"><g transform="translate(300 250)"><g class="ox-hoja atras" style="--i:0"><g transform="rotate(24) scale(0.95 0.76)"><path transform="rotate(1.0)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/><path transform="rotate(121.9)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/><path transform="rotate(242.4)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/></g></g></g><g transform="translate(200 300)"><g class="ox-hoja" style="--i:1"><g transform="rotate(-8) scale(1.25 1.19)"><path transform="rotate(3.5)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/><path transform="rotate(121.9)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/><path transform="rotate(243.4)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/></g></g></g><g transform="translate(318 370)"><g class="ox-hoja" style="--i:2"><g transform="rotate(18) scale(0.85 0.68)"><path transform="rotate(-3.8)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/><path transform="rotate(119.7)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/><path transform="rotate(243.5)" d="M0 0L-34 -50Q-38 -60 -27 -61Q-13 -62 0 -54Q13 -62 27 -61Q38 -60 34 -50Z"/></g></g></g></svg>
+  <div class="ed-cuerpo" id="ed-cuerpo">
+    <aside id="panel-diap" class="panel-diap" aria-label="Diapositivas">
+      <div class="panel-cab">
+        <span>Diapositivas</span>
+        <button class="btn-icono" id="btn-nueva-diap" title="Nueva diapositiva" aria-label="Nueva diapositiva">＋</button>
+      </div>
+      <div id="lista-diap" class="lista-diap"></div>
+    </aside>
+
+    <div id="divisor-diap" class="divisor" role="separator" aria-orientation="vertical" tabindex="0"
+         aria-label="Ancho de la lista de diapositivas (flechas para cambiar, Enter para ocultar)">
+      <button type="button" class="chev" id="chev-diap" tabindex="-1" aria-label="Ocultar o mostrar la lista de diapositivas">‹</button>
+    </div>
+
+    <section id="centro" class="centro">
+      <div id="barra-ins" class="barra-ins" role="toolbar" aria-label="Insertar y zoom">
+        <div class="ins-grupo">
+          <button class="btn" id="ins-texto">Texto ▾</button>
+          <button class="btn" id="ins-forma">Formas ▾</button>
+          <button class="btn" id="ins-imagen">Imagen ▾</button>
+          <button class="btn" id="ins-tabla">Tabla ▾</button>
+          <button class="btn" id="ins-formula" title="Insertar una fórmula escrita en LaTeX">∑ Fórmula</button>
+          <button class="btn" id="ins-html" title="Bloque de código con colores o bloque HTML">‹/› Código ▾</button>
         </div>
-        <div class="petalos petalos-hero" aria-hidden="true"></div>
-        <div class="hero-contenido">
-          <p class="hero-nombre"><span class="hero-linea"><span>Banco de</span></span><span class="hero-linea"><span>problemas</span></span></p>
-          <p class="hero-rol"><span>[ Estudio por temas ]</span></p>
-        </div>
-        <div class="hero-carrusel" id="hero-carrusel" aria-label="Asignaturas destacadas">
-          <div class="hero-pista" id="hero-pista"></div>
-        </div>
+        <span class="espacio"></span>
+        <span id="info-diap" class="info-diap"></span>
+        <label class="zoom">Zoom
+          <select id="zoom" aria-label="Zoom">
+            <option value="ajustar">Ajustar</option>
+            <option value="0.5">50 %</option>
+            <option value="0.75">75 %</option>
+            <option value="1">100 %</option>
+          </select>
+        </label>
       </div>
 
-      <div class="encabezado" id="seccion-asignaturas">
-        <div>
-          <span class="etq-seccion" data-reveal>[ Asignaturas ]</span>
-          <h1 id="h1-asig" tabindex="-1" data-reveal>Asignaturas</h1>
-          <p class="sub" data-reveal>Crea un espacio por asignatura y sube tus problemas con sus respuestas.</p>
-        </div>
-        <button type="button" id="btn-nueva-asig" class="btn solo-editor">Nueva asignatura</button>
-      </div>
-
-      <div class="toolbar" aria-label="Búsqueda y respaldo">
-        <input type="search" id="buscador-banco" placeholder="Buscar en todo el banco…" aria-label="Buscar en todo el banco" />
-        <button type="button" id="btn-estadisticas" class="btn btn-sutil">Estadísticas</button>
-        <button type="button" id="btn-exportar-todo" class="btn btn-sutil">Exportar todo</button>
-        <button type="button" id="btn-importar-respaldo" class="btn btn-sutil solo-editor">Importar respaldo</button>
-        <button type="button" id="btn-papelera-asig" class="btn btn-sutil solo-editor">Papelera</button>
-        <input type="file" id="file-respaldo" accept="application/json,.json" hidden />
-      </div>
-
-      <div id="grid-asignaturas" class="grid-asignaturas"></div>
-      <div id="resultados-banco" hidden>
-        <p id="resultados-banco-info" class="contador" aria-live="polite"></p>
-        <div id="resultados-banco-lista" class="lista"></div>
-      </div>
-
-      <section class="timeline" id="como-funciona" aria-labelledby="timeline-titulo">
-        <div class="timeline-lineas" aria-hidden="true"></div>
-        <div class="timeline-cabecera">
-          <span class="etq-seccion" data-reveal>[ Cómo funciona ]</span>
-          <h2 id="timeline-titulo" data-reveal>De la asignatura al repaso: organiza, resuelve y estudia con fórmulas y diagramas en un mismo lugar.</h2>
-        </div>
-        <ol class="timeline-grid">
-          <li class="timeline-col"><div class="timeline-paso"><span class="timeline-num">[ 01 ]</span><div class="timeline-panel"><h3>Crea la<br>asignatura</h3><p>[ un espacio por materia ]</p></div></div></li>
-          <li class="timeline-col"><div class="timeline-paso"><span class="timeline-num">[ 02 ]</span><div class="timeline-panel"><h3>Divide en<br>temas</h3><p>[ torsión, flexión, vigas… ]</p></div></div></li>
-          <li class="timeline-col"><div class="timeline-paso"><span class="timeline-num">[ 03 ]</span><div class="timeline-panel"><h3>Sube los<br>problemas</h3><p>[ LaTeX, TikZ o JSON generado con IA ]</p></div></div></li>
-          <li class="timeline-col"><div class="timeline-paso"><span class="timeline-num">[ 04 ]</span><div class="timeline-panel"><h3>Modo<br>estudio</h3><p>[ lo sabía · repasar de nuevo ]</p></div></div></li>
-        </ol>
-      </section>
-    </section>
-
-    <!-- Vista: temas de una asignatura -->
-    <section id="vista-temas" hidden>
-      <button type="button" id="btn-volver-asig" class="link-btn btn-volver">← Asignaturas</button>
-
-      <div class="encabezado">
-        <div>
-          <span class="etq-seccion">[ Asignatura ]</span>
-          <h1 id="tema-asig-nombre" tabindex="-1"></h1>
-          <p id="tema-asig-desc" class="sub"></p>
-        </div>
-        <button type="button" id="btn-nuevo-tema" class="btn solo-editor">Nuevo tema</button>
-      </div>
-
-      <div class="toolbar" aria-label="Controles de la asignatura">
-        <input type="search" id="buscador-asig" placeholder="Buscar en esta asignatura…" aria-label="Buscar en esta asignatura" />
-        <button type="button" id="btn-estudiar-asig" class="btn btn-sutil">Modo estudio</button>
-        <button type="button" id="btn-papelera-prob" class="btn btn-sutil solo-editor">Papelera</button>
-      </div>
-
-      <div id="grid-temas" class="grid-asignaturas"></div>
-      <div id="resultados-asig" hidden>
-        <p id="resultados-asig-info" class="contador" aria-live="polite"></p>
-        <div id="resultados-asig-lista" class="lista"></div>
-      </div>
-    </section>
-
-    <!-- Vista: problemas de un tema -->
-    <section id="vista-problemas" hidden>
-      <button type="button" id="btn-volver" class="link-btn btn-volver">← Temas</button>
-
-      <div class="encabezado">
-        <div>
-          <p id="prob-ruta" class="ruta"></p>
-          <h1 id="asig-nombre" tabindex="-1"></h1>
-          <p id="asig-descripcion" class="sub"></p>
-        </div>
-        <div class="acciones-enc">
-          <button type="button" id="btn-nuevo-prob" class="btn solo-editor">Nuevo problema</button>
-          <button type="button" id="btn-generar-ia" class="btn btn-sutil solo-editor">Generar con IA</button>
-          <button type="button" id="btn-estudiar-tema" class="btn btn-sutil">Modo estudio</button>
-          <button type="button" id="btn-imprimir" class="btn btn-sutil">Imprimir / PDF</button>
-          <button type="button" id="btn-exportar" class="btn btn-sutil">Exportar JSON</button>
-        </div>
-      </div>
-
-      <div class="toolbar" aria-label="Controles">
-        <input type="search" id="buscador" placeholder="Buscar…" aria-label="Buscar problemas" />
-        <select id="filtro-dificultad" aria-label="Filtrar por dificultad">
-          <option value="">Toda dificultad</option>
-          <option value="baja">Baja</option>
-          <option value="media">Media</option>
-          <option value="alta">Alta</option>
-        </select>
-        <label class="check-fav"><input type="checkbox" id="filtro-fav" /> ★ Solo favoritos</label>
-      </div>
-
-      <div id="dropzone" class="dropzone solo-editor" tabindex="0" role="button"
-           aria-label="Arrastra archivos JSON aquí o haz clic para seleccionar">
-        <span>Arrastra archivos <code>.json</code> aquí o <u>selecciónalos</u> para agregar problemas a este tema</span>
-        <input type="file" id="file-input" accept="application/json,.json" multiple hidden />
-      </div>
-      <p id="mensaje" class="mensaje" role="status" aria-live="polite"></p>
-
-      <p id="contador" class="contador" aria-live="polite"></p>
-      <div id="lista" class="lista" aria-label="Lista de problemas"></div>
-    </section>
-
-    <!-- Vista: modo estudio -->
-    <section id="vista-estudio" hidden>
-      <!-- Modo concentración: solo salir, progreso, opciones plegadas y el problema -->
-      <div class="estudio-top">
-        <button type="button" id="btn-volver-estudio" class="link-btn btn-volver" title="Salir (Esc)">← Salir</button>
-        <p id="estudio-progreso" class="contador" aria-live="polite"></p>
-        <details class="estudio-opciones">
-          <summary>Opciones</summary>
-          <div class="estudio-opciones-panel">
-            <div class="toolbar" aria-label="Opciones de estudio">
-              <select id="estudio-dif" aria-label="Dificultad">
-                <option value="">Toda dificultad</option>
-                <option value="baja">Baja</option>
-                <option value="media">Media</option>
-                <option value="alta">Alta</option>
-              </select>
-              <label class="check-fav"><input type="checkbox" id="estudio-fav" /> ★ Solo favoritos</label>
-              <button type="button" id="btn-estudio-barajar" class="btn btn-sutil">Barajar de nuevo</button>
+      <div id="lienzo" class="lienzo">
+        <div id="marco" class="marco">
+          <div id="stage" class="diap ed"></div>
+          <div id="cebolla" class="cebolla" aria-hidden="true"></div>
+          <div id="overlay" class="overlay">
+            <div id="sm-caja-grupo" class="sm-caja-grupo" hidden></div>
+            <div id="remotos"></div>
+            <div id="guia-v" class="guia guia-v" hidden></div>
+            <div id="guia-h" class="guia guia-h" hidden></div>
+            <div id="selbox" class="selbox" hidden>
+              <i class="h h-nw" data-h="nw"></i><i class="h h-n" data-h="n"></i><i class="h h-ne" data-h="ne"></i>
+              <i class="h h-e" data-h="e"></i><i class="h h-se" data-h="se"></i><i class="h h-s" data-h="s"></i>
+              <i class="h h-sw" data-h="sw"></i><i class="h h-w" data-h="w"></i><i class="h h-rot" data-h="rot"></i>
             </div>
-            <p class="atajos">Atajos: <kbd>Espacio</kbd> respuesta · <kbd>←</kbd> repasar · <kbd>→</kbd> lo sabía · <kbd>F</kbd> favorito · <kbd>Esc</kbd> salir</p>
           </div>
+          <div id="sm-vista" class="sm-vista" hidden></div>
+        </div>
+      </div>
+      <div id="sm-dock" class="sm-dock" hidden></div>
+    </section>
+
+    <div id="divisor-der" class="divisor" role="separator" aria-orientation="vertical" tabindex="0"
+         aria-label="Ancho del panel de propiedades (flechas para cambiar, Enter para ocultar)">
+      <button type="button" class="chev" id="chev-der" tabindex="-1" aria-label="Ocultar o mostrar el panel">›</button>
+    </div>
+
+    <aside id="panel-der" class="panel-der" aria-label="Propiedades">
+      <nav class="tabs" role="tablist">
+        <button role="tab" class="tab activa" data-tab="diseno">Diseño</button>
+        <button role="tab" class="tab" data-tab="codigo">Código</button>
+        <button role="tab" class="tab" data-tab="notas">Notas</button>
+      </nav>
+      <div id="tab-diseno" class="tab-cuerpo"></div>
+      <div id="tab-codigo" class="tab-cuerpo" hidden>
+        <div class="codigo-barra">
+          <select id="codigo-alcance" aria-label="Qué código editar">
+            <option value="slide">Diapositiva completa</option>
+            <option value="elemento">Elemento seleccionado</option>
+          </select>
+          <button type="button" class="btn-icono" id="btn-fuente-menos" title="Letra más pequeña" aria-label="Letra más pequeña">A−</button>
+          <button type="button" class="btn-icono" id="btn-fuente-mas" title="Letra más grande" aria-label="Letra más grande">A+</button>
+          <button type="button" class="btn-icono" id="btn-ajuste" title="Ajustar líneas largas" aria-label="Ajustar líneas largas" aria-pressed="true">↵</button>
+          <button type="button" class="btn-icono" id="btn-buscar" title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar">🔍</button>
+          <button type="button" class="btn-icono" id="btn-expandir" title="Ampliar el editor" aria-label="Ampliar el editor" aria-pressed="false">⤢</button>
+        </div>
+        <div id="codigo-ed" class="ce"></div>
+        <div class="codigo-pie">
+          <label class="auto" title="Aplica el código a la diapositiva unos instantes después de dejar de escribir">
+            <input type="checkbox" id="auto-aplicar"> Aplicar al escribir
+          </label>
+          <span class="espacio"></span>
+          <span id="codigo-pos" class="codigo-pos" aria-live="off">Ln 1, Col 1</span>
+          <button class="btn" id="btn-recargar" title="Descartar y volver a cargar">Recargar</button>
+          <button class="btn primario" id="btn-aplicar" title="Ctrl+Enter">Aplicar</button>
+        </div>
+        <p id="codigo-estado" class="codigo-estado" role="status"></p>
+        <details class="ayuda-codigo">
+          <summary>Cómo funciona</summary>
+          <ul>
+            <li>Cada elemento es una etiqueta con <code>style="position:absolute; left; top; width…"</code> sobre un lienzo de 1280×720 px.</li>
+            <li>El orden en el código es el orden de capas: lo último queda encima.</li>
+            <li>Conserva <code>data-eid</code> para que los cambios se apliquen al mismo elemento; sin él se crea uno nuevo.</li>
+            <li>Al poner el cursor en un elemento se selecciona en el lienzo, y al seleccionarlo en el lienzo se resalta su código.</li>
+            <li>Se permiten estilos en línea y SVG. Se eliminan <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, formularios y eventos <code>onclick</code>.</li>
+            <li><b>Atajos:</b> Ctrl+Enter aplicar · Ctrl+F buscar · Ctrl+H reemplazar · Ctrl+Espacio autocompletar · Tab / Mayús+Tab sangrar.</li>
+          </ul>
         </details>
       </div>
-      <div class="estudio-barra" aria-hidden="true"><span id="estudio-barra-relleno" class="estudio-barra-relleno"></span></div>
-
-      <!-- El título sigue existiendo para lectores de pantalla y para el foco -->
-      <div class="encabezado estudio-encabezado">
-        <div>
-          <p id="estudio-ruta" class="ruta"></p>
-          <h1 id="estudio-titulo" tabindex="-1">Modo estudio</h1>
-        </div>
+      <div id="tab-notas" class="tab-cuerpo" hidden>
+        <label class="campo"><span>Notas del orador (solo las ven quienes editan o presentan con la tecla N)</span>
+          <textarea id="notas" rows="12" aria-label="Notas de la diapositiva"></textarea>
+        </label>
       </div>
+    </aside>
+  </div>
+</div>
 
-      <div id="estudio-tarjeta" class="estudio-tarjeta"></div>
-    </section>
-  </main>
+<!-- Presentar -->
+<div id="vista-presentar" class="presentar" hidden>
+  <div id="pres-diap" class="diap pres-diap"></div>
+  <div id="pres-notas" class="pres-notas" hidden></div>
+  <div id="pres-ctl" class="pres-ctl">
+    <button class="btn-icono claro" id="pres-prev" aria-label="Anterior">‹</button>
+    <span id="pres-cont" class="pres-cont"></span>
+    <button class="btn-icono claro" id="pres-sig" aria-label="Siguiente">›</button>
+    <button class="btn-icono claro" id="pres-full" aria-label="Pantalla completa" title="Pantalla completa (F)">⛶</button>
+    <button class="btn-icono claro" id="pres-salir" aria-label="Salir" title="Salir (Esc)">✕</button>
+  </div>
+  <div id="pres-progreso" class="pres-progreso"></div>
+</div>
 
-  <footer class="site-footer">
-    <div class="pie-tarjeta-wrap">
-      <div class="pie-tarjeta" data-reveal>
-        <div class="pie-tarjeta-fondo" aria-hidden="true"></div>
-        <div class="pie-tarjeta-contenido">
-          <nav class="pildora-vidrio" aria-label="Accesos rápidos">
-            <a href="#" data-ir="asignaturas">Asignaturas</a>
-            <a href="#" data-ir="estadisticas">Estadísticas</a>
-            <a href="#" data-ir="exportar">Exportar</a>
-            <a href="#" data-ir="tema" class="pildora-icono" aria-label="Cambiar tema" title="Cambiar tema">
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/></svg>
-            </a>
-          </nav>
-          <div class="seleccion">
-            <span class="seleccion-asa seleccion-asa-izq" aria-hidden="true"></span>
-            <span class="seleccion-asa seleccion-asa-der" aria-hidden="true"></span>
-            <p class="seleccion-texto">Banco de problemas</p>
-          </div>
-          <p class="seleccion-sub">Estudia por temas</p>
-        </div>
-      </div>
-    </div>
+<div id="print-root"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<input type="file" id="input-imagen" accept="image/*" hidden>
 
-    <div class="pie-columnas">
-      <div class="pie-col">
-        <p class="pie-logo">banco de problemas</p>
-        <p class="pie-desc">Problemas organizados por asignatura y tema, con fórmulas LaTeX, diagramas TikZ y un modo estudio tipo tarjetas.</p>
-      </div>
-      <div class="pie-col">
-        <p class="pie-titulo">Recursos</p>
-        <ul class="pie-lista">
-          <li><a href="#" data-ir="como-funciona">[ Cómo funciona ]</a></li>
-          <li><a href="#" data-ir="exportar">[ Exportar respaldo ]</a></li>
-          <li><a href="https://www.mathjax.org/" target="_blank" rel="noopener">[ MathJax ]</a></li>
-          <li><a href="https://github.com/aroberto-ux/Wordtex" target="_blank" rel="noopener">[ Código en GitHub ]</a></li>
-        </ul>
-      </div>
-      <div class="pie-col">
-        <p class="pie-titulo">Datos</p>
-        <p class="pie-desc">Los datos se guardan en Firebase y solo editan las cuentas autorizadas. Las fórmulas las dibuja <a href="https://www.mathjax.org/" target="_blank" rel="noopener">MathJax</a> y los diagramas TikZ, tu propio navegador.</p>
-      </div>
-    </div>
-
-    <div class="pie-barra">
-      <p>Hecho para estudiar, tema por tema.</p>
-      <p>© <span id="pie-anio">2026</span> banco de problemas</p>
-    </div>
-  </footer>
-
-  <!-- Diálogo: crear/editar asignatura -->
-  <dialog id="dlg-asig" aria-labelledby="dlg-asig-titulo">
-    <form method="dialog" class="form-dlg">
-      <h2 id="dlg-asig-titulo">Nueva asignatura</h2>
-      <label>Nombre
-        <input type="text" id="dlg-asig-nombre" maxlength="120" required placeholder="p. ej. Mecánica de Sólidos" />
-      </label>
-      <label><span>Descripción <span class="opcional">(opcional)</span></span>
-        <textarea id="dlg-asig-desc" maxlength="400" rows="2" placeholder="Breve descripción"></textarea>
-      </label>
-      <div class="form-acciones">
-        <button type="button" id="dlg-asig-cancelar" class="btn btn-sutil">Cancelar</button>
-        <button type="button" id="dlg-asig-guardar" class="btn">Guardar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Diálogo: crear/renombrar tema -->
-  <dialog id="dlg-tema" aria-labelledby="dlg-tema-titulo">
-    <form method="dialog" class="form-dlg">
-      <h2 id="dlg-tema-titulo">Nuevo tema</h2>
-      <label>Nombre del tema
-        <input type="text" id="dlg-tema-nombre" maxlength="120" required placeholder="p. ej. Torsión" />
-      </label>
-      <div class="form-acciones">
-        <button type="button" id="dlg-tema-cancelar" class="btn btn-sutil">Cancelar</button>
-        <button type="button" id="dlg-tema-guardar" class="btn">Guardar</button>
-      </div>
-    </form>
-  </dialog>
-
-
-  <!-- Diálogo: crear/editar problema, con vista previa en vivo -->
-  <dialog id="dlg-problema" class="dlg-ancho" aria-labelledby="dp-titulo">
-    <form method="dialog" class="form-dlg" id="dp-form">
-      <h2 id="dp-titulo">Nuevo problema</h2>
-      <div class="dp-cuerpo">
-        <div class="dp-campos">
-          <div class="fila-2">
-            <label>Tema
-              <select id="dp-tema"></select>
-            </label>
-            <label>Dificultad
-              <select id="dp-dif">
-                <option value="">Sin definir</option>
-                <option value="baja">Baja</option>
-                <option value="media">Media</option>
-                <option value="alta">Alta</option>
-              </select>
-            </label>
-          </div>
-          <label id="dp-tema-nuevo-fila" hidden>Nombre del tema nuevo
-            <input type="text" id="dp-tema-nuevo" maxlength="120" placeholder="p. ej. Torsión" />
-          </label>
-          <label><span>Enunciado <span class="opcional">(admite fórmulas LaTeX)</span></span>
-            <textarea id="dp-enunciado" rows="5" maxlength="20000" required></textarea>
-          </label>
-          <label><span>Diagrama del enunciado <span class="opcional">(TikZ, opcional)</span></span>
-            <textarea id="dp-diagrama" class="mono" rows="5" maxlength="20000" spellcheck="false"></textarea>
-          </label>
-          <label><span>Respuesta <span class="opcional">(opcional)</span></span>
-            <textarea id="dp-respuesta" rows="5" maxlength="20000"></textarea>
-          </label>
-          <label><span>Diagrama de la respuesta <span class="opcional">(TikZ, opcional)</span></span>
-            <textarea id="dp-diagrama-resp" class="mono" rows="4" maxlength="20000" spellcheck="false"></textarea>
-          </label>
-          <label><span>Etiquetas <span class="opcional">(opcional, separadas por comas)</span></span>
-            <input type="text" id="dp-etiquetas" maxlength="400" placeholder="p. ej. voladizo, carga puntual" list="lista-etiquetas" />
-            <datalist id="lista-etiquetas"></datalist>
-          </label>
-          <label><span>Fuente <span class="opcional">(opcional)</span></span>
-            <input type="text" id="dp-fuente" maxlength="300" placeholder="Libro, autor o referencia" />
-          </label>
-        </div>
-        <div class="dp-vista-col">
-          <h3 class="dp-vista-titulo">Vista previa</h3>
-          <div id="dp-vista" class="dp-vista" aria-live="off"></div>
-        </div>
-      </div>
-      <div class="form-acciones">
-        <button type="button" id="dp-cancelar" class="btn btn-sutil">Cancelar</button>
-        <button type="button" id="dp-guardar" class="btn">Guardar</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Diálogo: mover problema a otro tema -->
-  <dialog id="dlg-mover" aria-labelledby="dm-titulo">
-    <form method="dialog" class="form-dlg">
-      <h2 id="dm-titulo">Mover problema</h2>
-      <label>Tema de destino
-        <select id="dm-tema"></select>
-      </label>
-      <label id="dm-nuevo-fila" hidden>Nombre del tema nuevo
-        <input type="text" id="dm-nuevo" maxlength="120" />
-      </label>
-      <div class="form-acciones">
-        <button type="button" id="dm-cancelar" class="btn btn-sutil">Cancelar</button>
-        <button type="button" id="dm-guardar" class="btn">Mover</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Diálogo: papelera -->
-  <dialog id="dlg-papelera" class="dlg-ancho" aria-labelledby="pap-titulo">
-    <div class="form-dlg">
-      <h2 id="pap-titulo">Papelera</h2>
-      <p class="sub" id="pap-sub"></p>
-      <div id="pap-lista" class="pap-lista"></div>
-      <div class="form-acciones">
-        <button type="button" id="pap-cerrar" class="btn btn-sutil">Cerrar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Diálogo: opciones de impresión / PDF -->
-  <dialog id="dlg-print" aria-labelledby="print-titulo">
-    <div class="form-dlg">
-      <h2 id="print-titulo">Imprimir / Guardar como PDF</h2>
-      <p class="sub">Se abrirá el cuadro de impresión del navegador. Elige «Guardar como PDF» como destino.</p>
-      <label class="check-fav"><input type="checkbox" id="print-respuestas" checked /> Incluir las respuestas</label>
-      <label class="check-fav"><input type="checkbox" id="print-diagramas" checked /> Incluir los diagramas</label>
-      <p class="sub" id="print-info"></p>
-      <div class="form-acciones">
-        <button type="button" id="print-cancelar" class="btn btn-sutil">Cancelar</button>
-        <button type="button" id="print-ok" class="btn">Imprimir</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Diálogo: estadísticas de estudio (guardadas en este navegador) -->
-  <dialog id="dlg-stats" class="dlg-ancho" aria-labelledby="stats-titulo">
-    <div class="form-dlg">
-      <h2 id="stats-titulo">Estadísticas de estudio</h2>
-      <p class="sub">Se guardan solo en este navegador (no se comparten ni se sincronizan).</p>
-      <div id="stats-cuerpo"></div>
-      <div class="form-acciones">
-        <button type="button" id="stats-cerrar" class="btn btn-sutil">Cerrar</button>
-        <button type="button" id="stats-borrar" class="btn btn-peligro">Borrar estadísticas</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Diálogo: generar problemas con una IA (copiar prompt + pegar respuesta) -->
-  <dialog id="dlg-ia" class="dlg-ancho" aria-labelledby="ia-titulo">
-    <div class="form-dlg">
-      <h2 id="ia-titulo">Generar problemas con IA</h2>
-      <ol class="ia-pasos">
-        <li>
-          <strong>Copia el prompt</strong> y pégalo en tu IA (ChatGPT, Claude, Gemini…).
-          Debajo del prompt, añade los problemas que quieres convertir.
-          <div class="ia-fila">
-            <button type="button" id="ia-copiar" class="btn">Copiar prompt</button>
-            <span id="ia-copiado" class="ia-copiado" role="status" aria-live="polite"></span>
-          </div>
-          <details class="ia-ver-prompt">
-            <summary>Ver el prompt</summary>
-            <textarea id="ia-prompt" class="mono" rows="8" readonly spellcheck="false"></textarea>
-          </details>
-        </li>
-        <li>
-          <strong>Pega aquí la respuesta de la IA</strong> (el JSON). Puedes dejar las
-          vallas <code>```json</code>: se limpian solas.
-          <textarea id="ia-respuesta" class="mono" rows="8" spellcheck="false"
-                    placeholder="Pega aquí el JSON que te devolvió la IA…"></textarea>
-          <p id="ia-diagnostico" class="ia-diagnostico" role="status" aria-live="polite"></p>
-        </li>
-      </ol>
-      <div class="form-acciones">
-        <button type="button" id="ia-cancelar" class="btn btn-sutil">Cancelar</button>
-        <button type="button" id="ia-anadir" class="btn">Añadir al tema</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Diálogo: figura ampliada -->
-  <dialog id="dlg-figura" class="dlg-ancho" aria-label="Figura ampliada">
-    <div class="form-dlg">
-      <div class="figura-grande" id="figura-grande"></div>
-      <div class="form-acciones">
-        <button type="button" id="figura-cerrar" class="btn btn-sutil">Cerrar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Diálogo: confirmación -->
-  <dialog id="dlg-confirm" role="alertdialog" aria-labelledby="dlg-confirm-titulo" aria-describedby="dlg-confirm-texto">
-    <div class="form-dlg">
-      <h2 id="dlg-confirm-titulo">¿Confirmar?</h2>
-      <p id="dlg-confirm-texto" class="sub"></p>
-      <div class="form-acciones">
-        <button type="button" id="dlg-confirm-no" class="btn btn-sutil">Cancelar</button>
-        <button type="button" id="dlg-confirm-ok" class="btn">Aceptar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Avisos: región aria-live -->
-  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
-
-  <!-- Área de impresión: se rellena al imprimir y solo es visible en @media print -->
-  <div id="area-impresion" aria-hidden="true"></div>
-
-  <template id="tpl-asignatura">
-    <article class="card-asig">
-      <h3 class="card-asig-nombre"></h3>
-      <p class="card-asig-desc"></p>
-      <div class="card-asig-pie">
-        <span class="card-asig-meta"></span>
-        <span class="card-asig-acciones">
-          <button type="button" class="link-btn btn-editar solo-editor">Editar</button>
-          <button type="button" class="link-btn btn-borrar solo-editor">Borrar</button>
-        </span>
-      </div>
-      <button type="button" class="btn-abrir" aria-label="Abrir asignatura"></button>
-    </article>
-  </template>
-
-  <template id="tpl-tema">
-    <article class="card-asig">
-      <h3 class="card-asig-nombre"></h3>
-      <div class="card-asig-pie">
-        <span class="card-asig-meta"></span>
-        <span class="card-asig-acciones">
-          <button type="button" class="link-btn btn-editar solo-editor">Renombrar</button>
-          <button type="button" class="link-btn btn-borrar solo-editor">Borrar</button>
-        </span>
-      </div>
-      <button type="button" class="btn-abrir" aria-label="Abrir tema"></button>
-    </article>
-  </template>
-
-  <template id="tpl-problema">
-    <article class="problema">
-      <div class="problema-cabecera">
-        <span class="chip chip-dificultad"></span>
-        <span class="chip chip-ruta"></span>
-        <span class="problema-acciones">
-          <button type="button" class="link-btn btn-fav" aria-pressed="false" title="Marcar para repasar después">☆ Favorito</button>
-          <button type="button" class="link-btn btn-editar-prob solo-editor">Editar</button>
-          <button type="button" class="link-btn btn-mover-prob solo-editor">Mover</button>
-          <button type="button" class="link-btn btn-eliminar-prob solo-editor">Eliminar</button>
-          <button type="button" class="link-btn btn-ir-tema">Abrir tema</button>
-        </span>
-      </div>
-      <div class="problema-enunciado"></div>
-      <div class="problema-etiquetas"></div>
-      <div class="problema-diagrama-enunciado"></div>
-      <button type="button" class="link-btn btn-revelar">Mostrar respuesta</button>
-      <div class="problema-respuesta" hidden>
-        <div class="respuesta-texto"></div>
-        <div class="problema-diagrama-respuesta"></div>
-      </div>
-      <div class="problema-fuente"></div>
-    </article>
-  </template>
-
-  <!-- Aviso visible si el CDN de MathJax no carga: el texto LaTeX queda crudo,
-       así que se le explica al usuario en vez de dejarlo solo en la consola. -->
-  <p id="aviso-math" class="banner-math" role="alert" hidden>
-    No se pudieron cargar las fórmulas (sin conexión o el servicio de MathJax no respondió).
-    El texto se muestra tal cual escrito en LaTeX.
-  </p>
-
-  <script defer src="js/animaciones.js?v=2026.12-detalle"></script>
-  <script type="module" src="js/app.js?v=2026.12-portfolio"></script>
-
-  <!-- Muestra el aviso si MathJax falló (marcado por el onerror del CDN) -->
-  <script>
-    (function () {
-      var aviso = document.getElementById('aviso-math');
-      function revisar() {
-        if (window.__mathFallo && aviso) aviso.hidden = false;
-      }
-      revisar();
-      window.addEventListener('load', revisar);
-    })();
-  </script>
-
-  <!-- Registro del service worker (PWA: instalable y uso sin conexión).
-       Ruta relativa para funcionar bajo /Wordtex/ en GitHub Pages. -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function (e) {
-          console.warn('No se pudo registrar el service worker:', e);
-        });
-      });
-    }
-  </script>
 </body>
 </html>
