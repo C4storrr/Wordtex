@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --fondo:#14181b; --sup:#1d2327; --borde:#343d43; --tx:#eef1f2; --suave:#a4b0b6; --ac:#3fb882; --mal:#ff9a8c; --ojo:#f2c765; }
+* { box-sizing:border-box }
+body { margin:0; background:var(--fondo); color:var(--tx); font:15px/1.5 Poppins,system-ui,sans-serif }
+header { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:14px 20px; border-bottom:1px solid var(--borde) }
+h1 { font-size:19px; font-weight:600; margin:0 auto 0 0 } h2 { font-size:15px; font-weight:600; margin:0 0 8px }
+button, select { font:500 14px Poppins,system-ui,sans-serif; color:var(--tx); background:var(--sup); border:1px solid var(--borde); border-radius:8px; padding:8px 14px; min-height:40px; cursor:pointer }
+button:hover, select:hover { border-color:var(--ac) } button.pri { background:var(--ac); border-color:var(--ac); color:#08231a } button:disabled, select:disabled { opacity:.5; cursor:default }
+header a { color:var(--suave); font-size:14px; padding:8px 0 } header a:hover { color:var(--tx) }
+:focus-visible { outline:2px solid var(--ac); outline-offset:2px }
+main { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:20px; padding:20px; max-width:1680px; margin:auto }
+main > * { min-width:0 }
+#vista { display:block; max-width:100%; max-height:72vh; margin:auto; border-radius:8px; background:#000 }
+.ctl { display:flex; gap:10px; align-items:center; margin:10px 0 20px } .ctl input { flex:1; min-width:0; accent-color:var(--ac) }
+#tiempo { font-variant-numeric:tabular-nums; color:var(--suave); min-width:104px; text-align:right }
+.fila { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px } .fila h2 { margin:0 }
+#hoja.cortes { grid-template-columns:repeat(4, 1fr); gap:6px }
+#hoja { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px }
+#hoja button { padding:0; min-height:0; border-radius:6px; overflow:hidden; text-align:left } #hoja canvas { display:block; width:100%; background:#000 } #hoja span { display:block; padding:4px 8px; font-size:12px; color:var(--suave) }
+textarea { width:100%; height:min(62vh,640px); resize:vertical; background:var(--sup); color:var(--tx); border:1px solid var(--borde); border-radius:8px; padding:12px; font:13px/1.5 ui-monospace,Consolas,monospace; tab-size:2 }
+#avisos { margin:0 0 18px; padding:0; list-style:none; font-size:14px } #avisos li { padding:7px 0; border-bottom:1px solid var(--borde) } #avisos b { font-weight:600 }
+#avisos .grave b { color:var(--mal) } #avisos .ojo b { color:var(--ojo) } #avisos .bien { color:var(--ac) }
+#datos { color:var(--suave); font-size:13px; margin:0 0 14px }
+@media (max-width:900px) { main { grid-template-columns:minmax(0,1fr); padding:16px } }
+</style>
+</head>
+<body>
+<header><a href="../">← Estudio de videos</a><h1>Maqueta 3D</h1><a href="GUIA-IA.md" download>Guía para la IA</a><select id="ejemplos" aria-label="Cargar un ejemplo"></select><button id="b-voz">Añadir voz</button><input id="f-voz" type="file" accept="audio/*,.srt,.vtt" multiple hidden><button id="b-musica">Añadir música</button><input id="f-musica" type="file" accept="audio/*" hidden><button id="foto">Guardar imagen</button>
+<select id="tam" aria-label="Tamaño del video"><option value="1080">1080p</option><option value="720">720p</option></select><button id="bajar" class="pri">Descargar MP4</button></header>
+<main>
+  <section>
+    <canvas id="vista" width="1280" height="720" aria-label="Vista previa"></canvas>
+    <div class="ctl"><button id="play" aria-label="Reproducir o pausar">Reproducir</button><input id="pos" type="range" min="0" value="0" aria-label="Posición"><span id="tiempo"></span></div>
+    <div class="fila"><h2 id="t-hoja">Escenas</h2><button id="ver" aria-pressed="false">Ver los cortes</button></div>
+    <div id="hoja"></div>
+  </section>
+  <section>
+    <h2>Revisión automática</h2>
+    <p id="datos"></p>
+    <ul id="avisos" aria-live="polite"></ul>
+    <h2><label for="guion">Guion</label></h2>
+    <textarea id="guion" spellcheck="false"></textarea>
+  </section>
+</main>
+<script src="piezas.js?v=2026.12.19-a"></script>
+<script src="utileria.js?v=2026.12.19-a"></script>
+<script src="voz.js?v=2026.12.19-a"></script>
+<script src="motor.js?v=2026.12.19-a"></script>
+<script src="ejemplo.js?v=2026.12.19-a"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id), T = window.Maqueta, vista = $('vista'), ctx = vista.getContext('2d');
+  let motor = null, guion = null, comp = null, voz = null, oido = null, musica = null, mezcla, actx = null, fuente = null, verCortes = false, postura = 0, jugando = false, t0 = 0, p0 = 0, tanda = 0, perdidas = 0, exportando = false, cancelar = false;
+  const nodo = (tag, txt, cls) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (cls) e.className = cls; return e; };
+  const linea = (donde, texto, cls) => { const li = nodo('li', '', cls); if (donde) li.append(nodo('b', donde + ': ')); li.append(texto); $('avisos').append(li); };
+  const total = () => Math.max(1, Math.round(comp.dur * comp.ritmo)), seg = (p) => (p + 0.01) / comp.ritmo;
+  function mostrar(p) { if (!comp || exportando) return; postura = Math.max(0, Math.min(total() - 1, p)); motor.pintar(ctx, comp, seg(postura), vista.width, vista.height); $('pos').value = postura; $('tiempo').textContent = `${(postura / comp.ritmo).toFixed(1)} / ${comp.dur.toFixed(1)} s`; }
+  function bucle() { if (!jugando) return; const p = p0 + Math.floor((performance.now() - t0) * comp.ritmo / 1000); if (p >= total()) { mostrar(total() - 1); parar(); return; } if (p !== postura) { perdidas += Math.max(0, p - postura - 1); if (perdidas > 8 && !chica) { chica = true; medida(); } mostrar(p); } requestAnimationFrame(bucle); }   // equipo lento: vista previa más pequeña (el MP4 no cambia)
+  let chica = false; const medida = () => { const { W, H } = comp.fmt, k = (chica ? 540 : 720) / Math.min(W, H), w = Math.round(W * k / 2) * 2, h = Math.round(H * k / 2) * 2; if (vista.width !== w || vista.height !== h) { vista.width = w; vista.height = h; } };
+  const callar = () => { if (fuente) { try { fuente.stop(); } catch (e) { /* ya había terminado */ } fuente = null; } };
+  function parar() { callar(); jugando = false; $('play').textContent = 'Reproducir'; }
+  async function jugar() { if (!comp || exportando) return; actx = actx || new AudioContext(); const C0 = comp; if (mezcla === undefined) { $('play').textContent = 'Preparando…'; mezcla = await T.mezclar(comp, { voz, musica }); if (comp !== C0 || exportando) return; } const audio = mezcla; if (postura >= total() - 1) mostrar(0); jugando = true; perdidas = 0; p0 = postura; t0 = performance.now(); if (audio && postura / comp.ritmo < audio.duration) { fuente = actx.createBufferSource(); fuente.buffer = audio; fuente.connect(actx.destination); actx.resume(); fuente.start(0, postura / comp.ritmo); } $('play').textContent = 'Pausar'; bucle(); }
+  async function hoja() {
+    const mia = ++tanda, C = comp; $('hoja').replaceChildren();
+    const { W, H } = C.fmt, w = W > H ? 480 : 300, h = Math.round(w * H / W), P = 1 / C.ritmo, L = [];
+    if (verCortes) C.escenas.slice(1).forEach((e) => [-3, -1, 0, 2].forEach((d) => L.push([e.ini + d * P + 1e-3, `${d < 0 ? 'sale ' + e.i : 'entra ' + (e.i + 1)} · ${e.corte ? e.corte.tipo : 'seco'}`]))); else for (const e of C.escenas) for (const p of e.planos) { const d = p.fin - p.ini; for (const k of d > 2.6 ? [0.2, 0.55, 0.92] : d > 1.2 || e.planos.length < 2 ? [0.2, 0.8] : [0.5]) { const t = e.ini + p.ini + d * k; L.push([t, `${t.toFixed(1)} s · ${e.i + 1}. ${e.nombre}`]); } }
+    for (const [t, rotulo] of L) {
+      const b = nodo('button'), m = nodo('canvas'); m.width = w; m.height = h; b.append(m, nodo('span', rotulo)); b.onclick = () => { parar(); mostrar(Math.floor(t * C.ritmo)); }; $('hoja').append(b);
+      await new Promise((r) => setTimeout(r, 0)); while (jugando || exportando) { await new Promise((r) => setTimeout(r, 200)); if (mia !== tanda) return; } if (mia !== tanda) return;
+      motor.pintar(m.getContext('2d'), C, t, w, h);
+    }
+    document.documentElement.dataset.hoja = '1';
+  }
+  function aplicar() {
+    parar(); $('avisos').replaceChildren(); $('bajar').disabled = $('foto').disabled = true; delete document.documentElement.dataset.hoja;
+    if (!T) { linea('Motor', 'no se cargaron los archivos del motor. Recarga la página con Ctrl+Shift+R.', 'grave'); return; }
+    try { guion = JSON.parse($('guion').value); } catch (e) { linea('JSON', e.message, 'grave'); return; }
+    try { motor = motor || new T.Motor(); } catch (e) { linea('Navegador', e.message, 'grave'); return; }
+    let nuevo; try { nuevo = T.compilar(guion, { voz: oido }); } catch (e) { linea('Guion', e.message, 'grave'); return; }
+    if (voz && !nuevo.hablado) nuevo.avisos.push({ donde: 'Voz', texto: 'ninguna escena tiene "dice": escribe ahí lo que dice la voz para que las escenas y los subtítulos la sigan.' }); nuevo.avisos.forEach((a) => linea(a.donde, a.texto, a.grave ? 'grave' : 'ojo')); if (!nuevo.avisos.length) linea('', 'Sin problemas.', 'bien');
+    comp = nuevo; mezcla = undefined; medida(); $('bajar').disabled = $('foto').disabled = false; $('pos').max = total() - 1; mostrar(Math.min(postura, total() - 1));
+    $('datos').textContent = `${comp.dur.toFixed(1)} s · ${comp.escenas.length} escenas · ${comp.ritmo} posturas por segundo · ${!comp.hablado ? (voz ? 'con audio' : 'sin voz') : comp.modoVoz === 'voz' ? 'sigue tu voz' : comp.modoVoz === 'srt' ? 'sigue los subtítulos' : 'ritmo de voz estimado'}${musica ? ' · con música' : ''} · guion de ${(JSON.stringify(guion).length / 1024).toFixed(1)} KB`; hoja();
+  }
+  const guardar = (blob, ext) => { const a = nodo('a'); a.href = URL.createObjectURL(blob); a.download = (comp.titulo.replace(/[^\p{L}\p{N}]+/gu, '_') || 'maqueta') + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+  $('foto').onclick = () => vista.toBlob((b) => guardar(b, '.png'));
+  $('bajar').onclick = async () => {
+    if (exportando) { cancelar = true; return; } parar(); exportando = true; cancelar = false; const C = comp, k = Number($('tam').value) / Math.min(C.fmt.W, C.fmt.H), w = Math.round(C.fmt.W * k / 2) * 2, h = Math.round(C.fmt.H * k / 2) * 2, bloquea = (v) => ['guion', 'ejemplos', 'b-voz', 'b-musica', 'ver', 'foto', 'tam', 'play', 'pos'].forEach((k) => { $(k).disabled = v; }); bloquea(true);
+    try { $('bajar').textContent = 'Preparando…'; const b = await T.exportarMP4(motor, C, { w, h, audio: await T.mezclar(C, { voz, musica }), avance: (u) => { $('bajar').textContent = `Cancelar (${Math.round(u * 100)} %)`; }, cancela: () => cancelar }); if (b) guardar(b, '.mp4'); } catch (e) { linea('Video', e.message, 'grave'); } finally { exportando = false; bloquea(false); $('bajar').textContent = 'Descargar MP4'; mostrar(postura); }
+  };
+  $('play').onclick = () => (jugando ? parar() : jugar()); $('pos').oninput = () => { parar(); mostrar(+$('pos').value); };
+  let esp; $('guion').oninput = () => { clearTimeout(esp); esp = setTimeout(aplicar, 500); };
+  function bonito(v, sangria = '') { const corto = JSON.stringify(v); if (v === null || typeof v !== 'object' || corto.length + sangria.length < 110) return corto; const s = sangria + '  ', lista = Array.isArray(v), l = lista ? v.map((x) => s + bonito(x, s)) : Object.entries(v).map(([k, x]) => `${s}${JSON.stringify(k)}: ${bonito(x, s)}`); return `${lista ? '[' : '{'}\n${l.join(',\n')}\n${sangria}${lista ? ']' : '}'}`; }
+  const E = window.GUION_EJEMPLOS || []; let puesto = '', elegido = 0; E.forEach((x, i) => $('ejemplos').append(new Option('Ejemplo: ' + x.titulo, i)));
+  const cargar = (i = 0) => { elegido = i; puesto = bonito(E[i] || {}); $('ejemplos').value = i; $('guion').value = puesto; postura = 0; aplicar(); };
+  $('ejemplos').onchange = () => { const i = +$('ejemplos').value; if ($('guion').value === puesto || confirm('Se perderá el guion que tienes escrito. ¿Cargar el ejemplo?')) cargar(i); else $('ejemplos').value = elegido; };
+  $('ver').onclick = () => { verCortes = !verCortes; $('hoja').classList.toggle('cortes', verCortes); $('ver').setAttribute('aria-pressed', verCortes); $('ver').textContent = verCortes ? 'Ver las escenas' : 'Ver los cortes'; $('t-hoja').textContent = verCortes ? 'Cortes: justo antes y justo después' : 'Escenas'; if (comp) hoja(); };
+  const rotulos = () => { $('b-voz').textContent = voz ? 'Quitar la voz' : 'Añadir voz'; $('b-musica').textContent = musica ? 'Quitar la música' : 'Añadir música'; };
+  const decodifica = async (f) => { actx = actx || new AudioContext(); try { return await actx.decodeAudioData(await f.arrayBuffer()); } catch (e) { throw new Error('no pude leer ese audio. Prueba con MP3, WAV o M4A.'); } };
+  async function abrir(f, como = 'voz') {   // los archivos se quedan en este equipo
+    if (/\.(srt|vtt)$/i.test(f.name)) { const s = T.leerSRT(await f.text()); if (!s.length) throw new Error('no encontré subtítulos en ese archivo.'); let G; try { G = JSON.parse($('guion').value); } catch (e) { throw new Error('corrige primero el guion: el JSON no se puede leer.'); } G[(G.escenas || []).some((e) => e && e.dice) ? 'srt' : 'subtitulos'] = s; $('guion').value = bonito(G); aplicar(); return; }
+    const b = await decodifica(f); if (como === 'musica') musica = b; else { voz = b; oido = T.analizarVoz(b); } rotulos(); aplicar();
+  }
+  for (const k of ['voz', 'musica']) {
+    $('b-' + k).onclick = () => { if (k === 'voz' ? voz : musica) { if (k === 'voz') voz = oido = null; else musica = null; rotulos(); aplicar(); } else $('f-' + k).click(); };
+    $('f-' + k).onchange = async () => { const L = [...$('f-' + k).files]; $('f-' + k).value = ''; for (const f of L) try { await abrir(f, k); } catch (e) { linea('Archivo', e.message, 'grave'); } };
+  }
+  Promise.race([document.fonts.load('700 27px Poppins', 'Aé'), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { cargar(); document.documentElement.dataset.listo = '1'; });
+  window.MaquetaUI = { mostrar: (s) => { parar(); mostrar(Math.floor(s * comp.ritmo)); }, jugar, parar, aplicar, cargar, abrir, get voz() { return voz; }, get musica() { return musica; }, get oido() { return oido; }, get comp() { return comp; }, get motor() { return motor; }, get postura() { return postura; } };
+})();
+</script>
+</body>
+</html>
