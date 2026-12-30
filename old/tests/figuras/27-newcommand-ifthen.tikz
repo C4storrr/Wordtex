@@ -1,0 +1,11 @@
+\newcommand{\apoyo}[2]{\draw[fill=gray!30] (#1,#2) -- ++(-0.25,-0.4) -- ++(0.5,0) -- cycle;}
+\begin{tikzpicture}[>=Stealth, viga/.style={line width=2pt, brown}, carga/.style 2 args={->, #1, line width=#2}]
+\draw[viga] (0,0) -- (6,0);
+\apoyo{0}{0} \apoyo{6}{0}
+\foreach \i in {0,...,6} {
+  \pgfmathsetmacro{\h}{ifthenelse(\i<3, 0.5+\i*0.3, 1.4)}
+  \draw[carga={red}{0.8pt}] (\i,\h) -- (\i,0.1);
+}
+\draw[red] (0,0.5) -- (3,1.4) -- (6,1.4);
+\node[draw, fill=yellow!20, drop shadow] at (3,-1.2) {$w(x)=\begin{cases} 0.5+0.3x & x<3\\ 1.4 & x\ge 3\end{cases}$};
+\end{tikzpicture}

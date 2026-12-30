@@ -1,0 +1,9 @@
+\begin{tikzpicture}[scale=0.04, >=Stealth]
+\draw[thick, fill=cyan!15] (0,0) -- (0,30) -- (-45,30) -- (-45,50) -- (75,50) -- (75,30) -- (30,30) -- (30,0) -- cycle;
+\draw[<->] (-45,60) -- (75,60) node[midway, above] {120 mm};
+\draw[<->] (85,30) -- (85,50) node[midway, right] {20 mm};
+\draw[<->] (85,0) -- (85,30) node[midway, right] {30 mm};
+\draw[<->] (0,-10) -- (30,-10) node[midway, below] {30 mm};
+\draw[dash dot, red] (-60,32) -- (110,32) node[right] {$z$};
+\draw[dash dot, red] (15,-20) -- (15,75) node[above] {$y$};
+\end{tikzpicture}

@@ -1,0 +1,13 @@
+\begin{tikzpicture}[scale=1.1, every node/.style={font=\small}]
+\coordinate (A) at (0,0); \coordinate (B) at (2,0); \coordinate (C) at (4,0); \coordinate (D) at (6,0);
+\coordinate (E) at (1,1.8); \coordinate (F) at (3,1.8); \coordinate (G) at (5,1.8);
+\draw[thick] (A) -- (B) -- (C) -- (D) -- (G) -- (F) -- (E) -- (A);
+\draw[thick] (E) -- (B) -- (F) -- (C) -- (G);
+\foreach \p/\pos in {A/left, B/below, C/below, D/right, E/above, F/above, G/above}
+  \filldraw[fill=white] (\p) circle (2pt) node[\pos=3pt] {$\p$};
+\draw[-{Latex[length=3mm]}, red, thick] (B) ++(0,-0.4) -- ++(0,-1) node[below] {$30\,\text{kN}$};
+\draw[-{Latex[length=3mm]}, red, thick] (C) ++(0,-0.4) -- ++(0,-1) node[below] {$45\,\text{kN}$};
+\draw (A) -- ++(-0.25,-0.45) -- ++(0.5,0) -- cycle;
+\draw (D) ++(0,-0.2) circle (0.12);
+\draw (5.7,-0.35) -- (6.3,-0.35);
+\end{tikzpicture}

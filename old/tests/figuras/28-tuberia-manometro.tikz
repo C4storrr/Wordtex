@@ -1,0 +1,12 @@
+\begin{tikzpicture}[>=Stealth]
+\draw[thick] (0,0) -- (2,0) -- (3,0.4) -- (5,0.4) (0,2) -- (2,2) -- (3,1.6) -- (5,1.6);
+\fill[blue!15] (0,0) -- (2,0) -- (3,0.4) -- (5,0.4) -- (5,1.6) -- (3,1.6) -- (2,2) -- (0,2) -- cycle;
+\draw[dash dot] (-0.3,1) -- (5.4,1);
+\draw[->, thick, blue] (0.3,1) -- node[above, black] {$V_1$} (1.3,1);
+\draw[->, thick, blue] (3.5,1) -- node[above, black] {$V_2$} (4.9,1);
+\draw[<->] (0.1,0) -- (0.1,2) node[midway, left=8pt] {$D_1$};
+\draw[double, double distance=4pt] (1.6,0) -- (1.6,-1.2) arc (180:360:0.8) -- (3.2,0.4);
+\draw[|<->|, thin] (3.8,-1.6) -- (3.8,-0.6) node[midway, right] {$h = 25\,\text{cm}$};
+\node[circle, fill=black, inner sep=1.2pt, label={[font=\footnotesize]above:1}] at (1.6,1) {};
+\node[circle, fill=black, inner sep=1.2pt, label={[font=\footnotesize]above:2}] at (3.2,1) {};
+\end{tikzpicture}

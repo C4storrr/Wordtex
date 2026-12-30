@@ -1,0 +1,13 @@
+\begin{tikzpicture}[scale=0.05, >=Stealth]
+\draw[->] (-60,0) -- (110,0) node[right] {$\sigma\ (\text{MPa})$};
+\draw[->] (0,-65) -- (0,65) node[above] {$\tau\ (\text{MPa})$};
+\draw[thick, blue] (25,0) circle (50);
+\fill (25,0) circle (1.5) node[below] {$C$};
+\fill[red] (55,40) circle (1.5) node[above right] {$X(55,\,40)$};
+\fill[red] (-5,-40) circle (1.5) node[below left] {$Y(-5,\,-40)$};
+\draw[dashed] (55,40) -- (-5,-40);
+\node[below right] at (75,0) {$\sigma_1$};
+\node[below left] at (-25,0) {$\sigma_2$};
+\draw[dashed] (25,0) -- (25,50) node[above] {$\tau_{\max}$};
+\draw[->] (45,0) arc (0:53.13:20) node[midway,right] {$2\theta_p$};
+\end{tikzpicture}

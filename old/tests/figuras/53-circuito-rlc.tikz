@@ -1,0 +1,5 @@
+\begin{circuitikz}
+\draw (0,0) to[V, l=$E(t)$] (0,3) to[R, l=$R$] (3,3) to[L, l=$L$] (6,3) to[C, l=$C$] (6,0) -- (0,0);
+\draw (3,3) to[R=$R_2$, *-*] (3,0);
+\draw (0,0) node[ground]{};
+\end{circuitikz}

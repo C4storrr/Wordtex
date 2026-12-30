@@ -1,0 +1,18 @@
+\begin{tikzpicture}[>=Stealth]
+\draw[very thick] (0,0) -- (8,0);
+\draw[fill=gray!20] (0,0) -- (-0.3,-0.5) -- (0.3,-0.5) -- cycle;
+\fill[pattern=north east lines] (-0.5,-0.7) rectangle (0.5,-0.5);
+\draw (-0.5,-0.5) -- (0.5,-0.5);
+\draw[fill=white] (6,-0.2) circle (0.2);
+\draw (5.6,-0.4) -- (6.4,-0.4);
+\fill[pattern=north east lines] (5.6,-0.6) rectangle (6.4,-0.4);
+\foreach \x in {0,0.5,...,4} \draw[->,blue] (\x,1) -- (\x,0.05);
+\draw[blue] (0,1) -- (4,1) node[midway,above]{$w = 20\,\mathrm{kN/m}$};
+\draw[->,red,very thick] (8,1.3) -- (8,0.05) node[pos=0,above]{$P = 15\,\text{kN}$};
+\node[above left] at (0,0) {$A$};
+\node[below right] at (6.2,0) {$B$};
+\node[right] at (8,0) {$C$};
+\draw[|<->|] (0,-1.2) -- (4,-1.2) node[midway,fill=white]{$4\,\text{m}$};
+\draw[|<->|] (4,-1.2) -- (6,-1.2) node[midway,fill=white]{$2\,\text{m}$};
+\draw[|<->|] (6,-1.2) -- (8,-1.2) node[midway,fill=white]{$2\,\text{m}$};
+\end{tikzpicture}

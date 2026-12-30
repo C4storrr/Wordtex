@@ -1,0 +1,11 @@
+\begin{tikzpicture}[scale=0.9]
+\draw[help lines, step=0.5] (0,0) grid (4,2.5);
+\draw[thick,-latex] (0,0) -- (3.5,2) node[pos=0.6, sloped, above] {$|\vec v| = 4.03$};
+\draw (0.8,0) arc (0:29.7:0.8);
+\node at (15:1.15) {$\alpha$};
+\draw[thick,-latex,blue] (0,0) -- (3.5,0) node[below] {$v_x$};
+\draw[thick,-latex,blue] (3.5,0) -- (3.5,2) node[midway,right] {$v_y$};
+\draw (3.3,0) |- (3.5,0.2);
+\draw[fill=green!30,opacity=.6] (6,1) +(30:1) \foreach \a in {90,150,...,330} { -- +(\a:1) } -- cycle;
+\node[regular polygon, regular polygon sides=5, draw, minimum size=1.5cm] at (6,-1.3) {5};
+\end{tikzpicture}

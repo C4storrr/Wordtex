@@ -1,0 +1,15 @@
+\begin{tikzpicture}[>=Stealth]
+\fill[brown!30] (0,0) rectangle (7,-1.5);
+\fill[pattern=dots, pattern color=brown!80!black] (0,0) rectangle (7,-1.5);
+\fill[gray!30] (0,-1.5) rectangle (7,-3.5);
+\fill[pattern=north west lines, pattern color=gray] (0,-1.5) rectangle (7,-3.5);
+\fill[pattern=crosshatch] (0,-3.5) rectangle (7,-4);
+\draw[thick] (0,0) -- (7,0);
+\draw (0,-1.5) -- (7,-1.5) (0,-3.5) -- (7,-3.5);
+\draw[blue, dashed, thick] (0,-1) -- (7,-1) node[right] {NF};
+\draw[blue] (6.5,-1) -- (6.35,-0.75) -- (6.65,-0.75) -- cycle;
+\node[fill=white, inner sep=2pt] at (3,-0.6) {Arena: $\gamma = 17\,\text{kN/m}^3$};
+\node[fill=white, inner sep=2pt] at (3,-2.5) {Arcilla: $\gamma_{sat} = 19\,\text{kN/m}^3$};
+\draw[<->] (-0.4,0) -- (-0.4,-1.5) node[midway,left] {1.5 m};
+\draw[<->] (-0.4,-1.5) -- (-0.4,-3.5) node[midway,left] {2.0 m};
+\end{tikzpicture}

@@ -1,0 +1,15 @@
+\begin{tikzpicture}[x=0.9cm, y=0.05cm, >=Stealth]
+\draw[->] (0,0) -- (7,0) node[right] {$x$};
+\draw[->] (0,-35) -- (0,45) node[left] {$V$ (kN)};
+\draw[thick, fill=blue!20, fill opacity=0.5] (0,0) -- (0,35) -- (4,-15) -- (4,-15) -- (6,-15) -- (6,0) -- cycle;
+\node[left] at (0,35) {$35$};
+\node[below] at (5,-15) {$-15$};
+\foreach \x in {1,...,6} \draw (\x,1.5) -- (\x,-1.5) node[below, font=\scriptsize] {\x};
+\begin{scope}[yshift=-5cm, y=0.03cm]
+\draw[->] (0,0) -- (7,0) node[right] {$x$};
+\draw[->] (0,0) -- (0,70) node[left] {$M$ (kN·m)};
+\draw[thick, red, domain=0:4, samples=40] plot (\x,{35*\x-6.25*\x*\x});
+\draw[thick, red] (4,40) -- (6,0);
+\draw[dashed] (2.8,0) node[below] {$2.8$} -- (2.8,49) node[above] {$M_{\max}=49$};
+\end{scope}
+\end{tikzpicture}

@@ -1014,8 +1014,10 @@ button.etiqueta[aria-pressed="true"] { border-color: var(--border); background: 
 .diagrama-marco {
   padding: clamp(1rem, 3vw, 2rem);
   border: 1px solid var(--border);
-  background: var(--sec-10);
+  background: var(--surface);
 }
+/* Los rótulos con fill=white tapan la línea de cota: el fondo tiene que ser el mismo blanco */
+html:not([data-tema="oscuro"]) .diagrama-marco:has(.tikz-lienzo[data-colores="si"]) { background: #fff; }
 .btn-ampliar {
   top: 0.65rem;
   right: 0.65rem;
@@ -1030,7 +1032,12 @@ button.etiqueta[aria-pressed="true"] { border-color: var(--border); background: 
 .btn-ampliar:hover { background: var(--boton-bg); border-color: var(--boton-bg); color: var(--boton-ink); }
 .diagrama-error { font-family: var(--f-mono); }
 html[data-tema="oscuro"] .tikz-lienzo[data-colores="si"],
-html[data-tema="oscuro"] #dlg-figura .tikz-lienzo[data-colores="si"] { background: #f4f4f1; color: #111; }
+html[data-tema="oscuro"] #dlg-figura .tikz-lienzo[data-colores="si"] { background: #fff; color: #111; }
+/* En el celular cada píxel cuenta: el marco no le quita ancho a la figura */
+@media (max-width: 600px) {
+  .diagrama-marco { padding: 0.5rem; }
+  html[data-tema="oscuro"] .diagrama-marco .tikz-lienzo[data-colores="si"] { padding: 0.4rem; }
+}
 
 /* ───────── Diálogos ───────── */
 dialog {

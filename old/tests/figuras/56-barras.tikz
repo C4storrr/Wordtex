@@ -1,0 +1,7 @@
+\begin{tikzpicture}
+\begin{axis}[ybar, symbolic x coords={Bus,Metro,Moto,Bici}, xtick=data, ylabel={Viajes (\%)}, ymin=0, nodes near coords, width=9cm, height=6cm, legend style={at={(0.5,-0.18)},anchor=north,legend columns=-1}]
+\addplot coordinates {(Bus,42) (Metro,0) (Moto,18) (Bici,9)};
+\addplot coordinates {(Bus,35) (Metro,12) (Moto,20) (Bici,14)};
+\legend{2024,2026}
+\end{axis}
+\end{tikzpicture}

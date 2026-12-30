@@ -1,0 +1,7 @@
+\begin{tikzpicture}[scale=1]
+\draw[name path=c1] (0,0) circle (1.5);
+\draw[name path=l1] (-2,-1) -- (2.5,1.6);
+\fill[red, name intersections={of=c1 and l1, by={P,Q}}] (P) circle (2pt) node[above] {$P$} (Q) circle (2pt) node[below left] {$Q$};
+\draw[blue] (0,0) -- (P) (0,0) -- (Q);
+\draw[dashed] (P) |- (0,0);
+\end{tikzpicture}

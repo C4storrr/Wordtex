@@ -1,0 +1,14 @@
+\begin{tikzpicture}
+\point{a}{0}{0};
+\point{b}{4}{0};
+\point{c}{6}{0};
+\beam{1}{a}{b};
+\beam{1}{b}{c};
+\support{1}{a};
+\support{2}{b};
+\lineload{1}{a}{b};
+\load{1}{c}[90];
+\dimensioning{1}{a}{b}{-1.5}[$4\,\text{m}$];
+\dimensioning{1}{b}{c}{-1.5}[$2\,\text{m}$];
+\notation{1}{a}{$A$}[left];
+\end{tikzpicture}

@@ -1,0 +1,12 @@
+\begin{tikzpicture}[>=Stealth]
+\node[draw, circle] (a) at (0,0) {$a$};
+\node[draw, above right=1cm of a] (b) {uno};
+\node[draw, below right=0.5cm and 2cm of a, text width=2.5cm, align=center] (c) {texto largo que se parte en varias líneas};
+\draw[->] (a) to[out=90, in=180] node[pos=0.6, above, sloped] {ida} (b);
+\draw[->] (b) -| node[near start, above] {$x$} (c);
+\draw[<-, dashed] (a.south) |- (c.west);
+\draw[->] (a) edge[bend right=20] node[midway, below] {} (c);
+\node[draw, rounded corners=5pt, double, right=3mm of c.south east, anchor=west] {\textbf{fin} \textit{ok}};
+\node[rotate=30, draw] (r) at (-2,1) {girado}; \draw[->] (r.east) -- (a);
+\node[pin={[pin edge={<-, thin}]120:detalle}, draw, fill=red!20] at (-2,-1.2) {pin};
+\end{tikzpicture}

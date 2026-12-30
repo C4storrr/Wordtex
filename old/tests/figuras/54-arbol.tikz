@@ -1,0 +1,5 @@
+\begin{tikzpicture}[level 1/.style={sibling distance=4cm, level distance=1.5cm}, level 2/.style={sibling distance=2cm}, every node/.style={circle, draw, minimum size=8mm}, edge from parent/.style={draw, -latex}]
+\node {$S$}
+ child {node {$A$} child {node {1} edge from parent node[left, draw=none] {$p$}} child {node {2} edge from parent node[right, draw=none] {$q$}} edge from parent node[left, draw=none] {$0.3$}}
+ child {node {$B$} child {node {3}} child {node {4}} edge from parent node[right, draw=none] {$0.7$}};
+\end{tikzpicture}

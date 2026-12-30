@@ -339,10 +339,17 @@ button.etiqueta[aria-pressed="true"] { background: var(--text); color: var(--bg)
   background: var(--subtle);
   border: 1px solid var(--border);
 }
-/* Trazos un punto más gruesos y uniones suaves: figuras más legibles */
-.diagrama-marco svg [stroke] { stroke-linecap: round; stroke-linejoin: round; }
+/* Tipografía de los diagramas: Latin Modern, la de LaTeX (GUST Font License) */
+@font-face { font-family: 'TikZ LM'; src: url('fonts/lmroman10-regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'TikZ LM'; src: url('fonts/lmroman10-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'TikZ LM'; src: url('fonts/lmroman10-bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'TikZ LM'; src: url('fonts/lmroman10-bolditalic.woff2') format('woff2'); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: 'TikZ LM Sans'; src: url('fonts/lmsans10-regular.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'TikZ LM Mono'; src: url('fonts/lmmono10-regular.woff2') format('woff2'); font-display: swap; }
 .tikz-lienzo { display: inline-block; max-width: 100%; color: var(--text); }
-html[data-tema="oscuro"] .tikz-lienzo[data-colores="si"] { background: #f4f4f1; color: #111; padding: 0.75rem; }
+.tikz-lienzo svg { display: block; margin: 0 auto; }
+.tikz-lienzo svg + svg { margin-top: 1rem; }
+html[data-tema="oscuro"] .tikz-lienzo[data-colores="si"] { background: #fff; color: #111; padding: 0.75rem; }
 /* Botón para ampliar la figura (aparece al pasar el cursor o con foco) */
 .btn-ampliar {
   position: absolute;
@@ -370,7 +377,7 @@ html[data-tema="oscuro"] .tikz-lienzo[data-colores="si"] { background: #f4f4f1; 
 #dlg-figura { max-width: min(96vw, 1000px); }
 #dlg-figura .figura-grande { display: flex; justify-content: center; padding: var(--m); overflow: auto; max-height: 80vh; }
 #dlg-figura .figura-grande svg { max-width: 100%; height: auto; }
-html[data-tema="oscuro"] #dlg-figura .tikz-lienzo[data-colores="si"] { background: #f4f4f1; color: #111; padding: 0.75rem; }
+html[data-tema="oscuro"] #dlg-figura .tikz-lienzo[data-colores="si"] { background: #fff; color: #111; padding: 0.75rem; }
 .diagrama-error { margin: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--peligro); color: var(--peligro); font-size: var(--t-menor); }
 .diagrama-avisos { margin: 0.5rem 0 0; max-width: 40rem; color: var(--muted); font-size: var(--t-menor); }
 .diagrama-avisos summary { cursor: pointer; }

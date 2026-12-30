@@ -1,0 +1,9 @@
+\begin{tikzpicture}[x={(1cm,0cm)}, y={(0.5cm,0.4cm)}, z={(0cm,1cm)}, >=Stealth]
+\draw[fill=blue!10] (0,0,0) -- (3,0,0) -- (3,0,2) -- (0,0,2) -- cycle;
+\draw[fill=blue!25] (3,0,0) -- (3,2,0) -- (3,2,2) -- (3,0,2) -- cycle;
+\draw[fill=blue!5] (0,0,2) -- (3,0,2) -- (3,2,2) -- (0,2,2) -- cycle;
+\draw[dashed] (0,0,0) -- (0,2,0) -- (3,2,0) (0,2,0) -- (0,2,2);
+\draw[->, red, thick] (3,1,1) -- ++(1.2,0,0) node[right] {$\sigma_x$};
+\draw[->, red, thick] (1.5,1,2) -- ++(0,0,1) node[above] {$\sigma_z$};
+\draw[->, teal, thick] (3.1,0.3,1) -- (3.1,1.7,1) node[right] {$\tau_{xy}$};
+\end{tikzpicture}

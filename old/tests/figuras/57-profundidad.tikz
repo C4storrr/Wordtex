@@ -1,0 +1,7 @@
+\begin{tikzpicture}
+\begin{axis}[y dir=reverse, axis x line*=top, axis y line*=left, xlabel={$\sigma'_v$ (kPa)}, ylabel={Profundidad $z$ (m)}, xmin=0, ymin=0, xmax=120, ymax=8, grid=major, width=7cm, height=8cm]
+\addplot[thick, blue, mark=square*] coordinates {(0,0) (34,2) (52,4) (104,8)};
+\addplot[thick, red, dashed] coordinates {(0,2) (58.9,8)};
+\legend{$\sigma'_v$, $u$}
+\end{axis}
+\end{tikzpicture}

@@ -92,25 +92,29 @@ Puedes subir una **lista** de problemas, un **único** problema, o un objeto `{ 
 | `fuente`             | No        | Libro o referencia. |
 
 - **Fórmulas:** LaTeX entre `\( ... \)` (en línea) o `\[ ... \]` (centradas), renderizadas con [MathJax](https://www.mathjax.org/). En JSON la barra invertida va **doble**: `\\( \\sigma = P/A \\)`.
-- **Diagramas:** el valor de `diagrama` / `diagrama_respuesta` es código TikZ que el intérprete incluido en el repositorio convierte directamente a SVG. No requiere un motor externo ni una descarga WebAssembly. Escribe solo el interior del `tikzpicture`; también se aceptan bloques completos. Soporta las instrucciones habituales de dibujo y muestra avisos cuando aproxima una función avanzada.
+- **Diagramas:** el valor de `diagrama` / `diagrama_respuesta` es código TikZ que el intérprete incluido en el repositorio convierte directamente a SVG, sin compilar LaTeX ni descargar WebAssembly. Escribe solo el interior del `tikzpicture`; también se aceptan bloques completos, y varios seguidos (uno debajo de otro). Las medidas del texto, las puntas de flecha, las decoraciones y las marcas de los ejes siguen las mismas reglas que PGF, así que la figura sale como en LaTeX. Lo que no se entiende se omite con un aviso y el resto se dibuja igual.
 
-  Librerías que el intérprete emula (no hace falta `\usetikzlibrary`):
+  Qué se puede usar (no hace falta `\usetikzlibrary`):
 
-  | Librería | Qué se puede usar |
+  | Tema | Qué se puede usar |
   |---|---|
-  | `arrows.meta` | `-{Stealth}`, `-{Latex[length=3mm,width=2mm]}`, `-{Triangle[open]}`, `>=Stealth`, `shorten >=2pt` |
-  | `patterns` / `patterns.meta` | `pattern=north east lines`, `crosshatch`, `dots`, `grid`, `bricks`…, `pattern color=…`, `Lines[angle=…,distance=…]` (apoyos, muros, suelos) |
-  | `decorations` | `coil` (resortes), `zigzag`, `snake`, `bumps`, `saw`, `random steps`, `brace` (con `mirror`, `raise`), `markings` con `\arrow` y `\node`, `pre/post length` |
-  | `shadings` | `\shade`, `ball color`, `top/bottom/middle color`, `left/right color`, `inner/outer color`, `shading angle` |
-  | `shapes.geometric` | `regular polygon`, `isosceles triangle`, `trapezium`, `star`, `semicircle` (con sus anclas: `corner 1`, `apex`…) |
-  | `angles`, `quotes` | `\pic[draw, "$\theta$", angle radius=8mm] {angle = A--B--C}`, `{right angle = A--B--C}`, `"texto"` en nodos y en `to`/`edge` |
-  | 3D, `tikz-3dplot` | coordenadas `(x,y,z)`, vectores `x={(…)}`, `y=`, `z=`, `\tdplotsetmaincoords{θ}{φ}` + `tdplot_main_coords` |
-  | `pgfplots` (básico) | `\begin{axis}` (también `semilogyaxis`, `loglogaxis`) con `\addplot` de funciones, paramétricas, `coordinates` y `table`, `axis lines=box/left/middle`, `grid`, `xlabel`, `ylabel`, `title`, leyendas, `\closedcycle`, `axis cs:` |
-  | Otros | `\clip` real, `double`, `line cap`, `even odd rule`, `sin`/`cos`/`parabola`, marcas de `plot` (`mark=*`, `o`, `x`, `square*`…), nodos girados (`rotate`, `sloped`) |
+  | Caminos | `--`, `-\|`, `\|-`, `cycle`, `rectangle`, `circle`, `ellipse`, `arc`, `grid`, `.. controls ..`, `to[out,in,bend]`, `edge`, `sin`, `cos`, `parabola`, `plot`, `\clip`, `rounded corners`, `double`, `even odd rule` |
+  | Coordenadas (`calc`, `intersections`) | polares, relativas, `(A \|- B)`, `($(A)!0.5!(B)$)`, `!1cm!90:`, proyección `!(P)!`, `let … in`, `name path` + `name intersections`, `rotate around`, `current bounding box` |
+  | Nodos (`positioning`, `fit`, `matrix`, `quotes`) | `right=of a`, `on grid`, anclas, `label`, `pin`, `sloped`, `auto`, `fit`, `\matrix` y `matrix of (math) nodes` con delimitadores, `text width`, `drop shadow`, `siunitx` básico |
+  | Formas | `circle`, `ellipse`, `diamond`, `regular polygon`, `isosceles triangle`, `trapezium`, `star`, `semicircle`, `cylinder`, `cloud`, `signal`, `single arrow`, `rounded rectangle`, `cross out` |
+  | Flechas (`arrows.meta`) | `Stealth`, `Latex`, `Triangle`, `Kite`, `Circle`, `Square`, `Bar`, `Bracket`, `To`… con `length`, `width`, `open`, `reversed`; combinadas (`\|<->\|`); `shorten` |
+  | Tramas y sombreados | `north east lines`, `crosshatch`, `dots`, `bricks`…, `Lines[angle=…]`; `\shade`, `ball color`, `top/bottom/left/right/middle color` |
+  | Decoraciones | `coil`, `zigzag`, `snake`, `bumps`, `saw`, `border`, `ticks`, `brace`, `markings` con `\arrow` y cualquier dibujo |
+  | Programación | `\foreach` (también dentro de un camino, `evaluate`, `remember`, `count`), `\pgfmathsetmacro`, `\newcommand` con argumentos, `\ifthenelse`, `\ifnum`, estilos con argumentos, `/.pic` |
+  | `angles` | `\pic[draw, "$\theta$"] {angle = A--B--C}`, `{right angle = A--B--C}` |
+  | 3D, `tikz-3dplot` | `(x,y,z)`, vectores `x={(…)}`, `canvas is xy plane at z=`, `\tdplotsetmaincoords`, `\tdplotsetrotatedcoords` |
+  | `pgfplots` | `axis`, `semilogxaxis`, `semilogyaxis`, `loglogaxis`, `polaraxis` (básico); funciones, paramétricas, `coordinates`, `table` escrita; `ybar`/`xbar`, `const plot`, `symbolic x coords`, `y dir=reverse`, `fill between`, `nodes near coords`, leyendas; `\addplot3` con `surf`, `mesh` o curvas |
+  | `stanli` (estructuras) | `\point`, `\beam`, `\support`, `\hinge`, `\load`, `\lineload`, `\dimensioning`, `\internalforces`, `\influenceline`, `\temperature`, `\notation` |
+  | `circuitikz` (elemental) | `to[R=…]`, `L`, `C`, `V`, `sV`, `I`, `battery1`, `D`, `lamp`, `switch`, `ammeter`, `voltmeter`, `*-*`, `l=`, `v=`, `i=`, `node[ground]` |
 
-  Lo que sigue sin dibujarse (y avisa): `\matrix`, otros `\pic`, `\addplot3`, `fill between`, sombras (`drop shadow`), `let` e `intersections`.
+  No se dibuja (y avisa): archivos externos (`table {datos.csv}`, `gnuplot`, `\includegraphics`), `\graph` y `groupplots`.
 
-Para generar los JSON con una IA, usa el prompt de [`PROMPT_IA.md`](PROMPT_IA.md).
+Para generar los JSON con una IA, usa el prompt de [`PROMPT_IA.md`](PROMPT_IA.md). Para temas completos (tarjetas de teoría, problemas escalonados y figuras comprobadas) está la skill [`skill/temas-de-estudio`](skill/temas-de-estudio/SKILL.md); `python3 skill/empaquetar.py` crea el archivo `.skill` con el motor TikZ actual (vuelve a crearlo si cambias `old/tikz*.js`).
 
 ## Estructura del proyecto
 
@@ -124,7 +128,8 @@ Para generar los JSON con una IA, usa el prompt de [`PROMPT_IA.md`](PROMPT_IA.md
 │   ├── portfolio-theme.css # Tema visual del portafolio (oscuro por defecto y claro)
 │   ├── favicon.svg        # Favicon
 │   ├── og-image.png       # Imagen para compartir (1200×630)
-│   └── icon-*.png         # Iconos de la PWA (192, 512 y maskable)
+│   ├── icon-*.png         # Iconos de la PWA (192, 512 y maskable)
+│   └── fonts/             # Latin Modern reducida, la letra de los diagramas (GUST Font License)
 ├── js/
 │   ├── app.js             # Vistas, formulario, estudio, papelera, búsqueda
 │   ├── animaciones.js     # Navbar, menú, hero, carrusel y animaciones de entrada
@@ -132,11 +137,19 @@ Para generar los JSON con una IA, usa el prompt de [`PROMPT_IA.md`](PROMPT_IA.md
 │   ├── ui.js              # Avisos, confirmaciones, favoritos y búsqueda sin tildes
 │   ├── prompt-ia.js       # Prompt para la IA y validación del JSON pegado
 │   ├── estadisticas.js    # Estadísticas de estudio (en este navegador)
-│   └── render.js          # Diagramas TikZ locales (con adaptación al tema) y fórmulas
+│   ├── render.js          # Diagramas TikZ locales (con adaptación al tema) y fórmulas
+│   └── mate-svg.js        # Fórmulas de los diagramas como trazos SVG (MathJax)
 ├── firebase-config.js     # Configuración de Firebase (clave pública)
 ├── firestore.rules        # Reglas de seguridad (incluye la colección `asignaturas`)
 ├── vendor/                # KaTeX empaquetado (del proyecto anterior)
-└── old/                   # Editor LaTeX/Typst archivado
+├── skill/                 # Skill para que Claude genere temas de estudio con problemas
+└── old/                   # Editor LaTeX/Typst archivado y motor TikZ de la página
+    ├── tikz.js            #   intérprete (coordenadas, nodos, caminos) y salida SVG
+    ├── tikz-texto.js      #   composición del texto; medidas en tikz-metricas.js
+    ├── tikz-puntas.js     #   puntas de flecha
+    ├── tikz-ejes.js       #   pgfplots
+    ├── tikz-extras.js     #   stanli y circuitikz
+    └── tests/             #   pruebas y 45 figuras de referencia
 ```
 
 ## Configuración de Firestore
@@ -160,6 +173,14 @@ Los módulos ES y el `fetch` requieren un servidor (no abras con `file://`):
 python3 -m http.server 8000
 # abre http://localhost:8000
 ```
+
+## Pruebas
+
+```bash
+node --test old/tests/*.test.mjs
+```
+
+`old/tests/figuras/` contiene figuras de problemas reales que también compilan con `pdflatex`: si cambias el motor, deben seguir saliendo sin avisos.
 
 ## Publicar en GitHub Pages
 

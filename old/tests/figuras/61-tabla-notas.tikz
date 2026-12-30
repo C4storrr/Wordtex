@@ -1,0 +1,8 @@
+\begin{tikzpicture}
+\matrix[matrix of nodes, nodes={draw, minimum width=2cm, minimum height=7mm, anchor=center}, row 1/.style={nodes={fill=gray!25, font=\bfseries}}, column sep=-\pgflinewidth, row sep=-\pgflinewidth] (t) {
+ $x$ & $f(x)$ & $f'(x)$ \\
+ 0 & 1 & 0 \\
+ 1 & 2.5 & 3 \\
+};
+\draw[->, red, thick] (t-2-3.east) to[bend left=60] node[right] {Euler} (t-3-3.east);
+\end{tikzpicture}
