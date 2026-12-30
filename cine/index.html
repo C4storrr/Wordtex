@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cine 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --fondo:#15151c; --sup:#1f1f2a; --borde:#383849; --tx:#f0f0f5; --suave:#a9a9bd; --ac:#e8a13c; --mal:#ff9a8c; --ojo:#f2c765; }
+* { box-sizing:border-box }
+body { margin:0; background:var(--fondo); color:var(--tx); font:15px/1.5 Poppins,system-ui,sans-serif }
+header { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:14px 20px; border-bottom:1px solid var(--borde) }
+h1 { font-size:19px; font-weight:600; margin:0 auto 0 0 } h2 { font-size:15px; font-weight:600; margin:0 0 8px }
+button, select { font:500 14px Poppins,system-ui,sans-serif; color:var(--tx); background:var(--sup); border:1px solid var(--borde); border-radius:8px; padding:8px 14px; min-height:40px; cursor:pointer }
+button:hover, select:hover { border-color:var(--ac) } button.pri { background:var(--ac); border-color:var(--ac); color:#261703 } button:disabled, select:disabled { opacity:.5; cursor:default }
+header a { color:var(--suave); font-size:14px; padding:8px 0 } header a:hover { color:var(--tx) }
+:focus-visible { outline:2px solid var(--ac); outline-offset:2px }
+main { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:20px; padding:20px; max-width:1680px; margin:auto }
+main > * { min-width:0 }
+#vista { display:block; max-width:100%; max-height:72vh; margin:auto; border-radius:8px; background:#000 }
+.ctl { display:flex; gap:10px; align-items:center; margin:10px 0 20px } .ctl input { flex:1; min-width:0; accent-color:var(--ac) }
+#tiempo { font-variant-numeric:tabular-nums; color:var(--suave); min-width:104px; text-align:right }
+.fila { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px } .fila h2 { margin:0 } .fila > div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px }
+dialog { width:min(620px,calc(100vw - 32px)); background:var(--sup); color:var(--tx); border:1px solid var(--borde); border-radius:12px; padding:20px } dialog::backdrop { background:rgba(0,0,0,.6) }
+dialog p { margin:0 0 12px; color:var(--suave); font-size:14px } dialog label { display:block; margin:0 0 8px; cursor:pointer } dialog textarea { height:min(40vh,300px); margin:8px 0 14px; background:var(--fondo) } dialog input { accent-color:var(--ac) }
+#hoja.cortes { grid-template-columns:repeat(4, 1fr); gap:6px }
+#hoja { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px }
+#hoja button { padding:0; min-height:0; border-radius:6px; overflow:hidden; text-align:left } #hoja canvas { display:block; width:100%; background:#000 } #hoja span { display:block; padding:4px 8px; font-size:12px; color:var(--suave) }
+textarea { width:100%; height:min(62vh,640px); resize:vertical; background:var(--sup); color:var(--tx); border:1px solid var(--borde); border-radius:8px; padding:12px; font:13px/1.5 ui-monospace,Consolas,monospace; tab-size:2 }
+#avisos { margin:0 0 18px; padding:0; list-style:none; font-size:14px } #avisos li { padding:7px 0; border-bottom:1px solid var(--borde) } #avisos b { font-weight:600 }
+#avisos .grave b { color:var(--mal) } #avisos .ojo b { color:var(--ojo) } #avisos .bien { color:var(--ac) }
+#datos { color:var(--suave); font-size:13px; margin:0 0 14px }
+@media (max-width:900px) { main { grid-template-columns:minmax(0,1fr); padding:16px } }
+
+.ed { display:flex; flex-direction:column; gap:8px; margin-bottom:20px }
+.ed-barra { display:flex; flex-wrap:wrap; gap:8px; align-items:center } .ed-barra select, .ed-barra button { min-height:34px; padding:4px 10px; font-size:13px }
+.ed-sigue { font-size:13px; color:var(--suave); display:flex; gap:6px; align-items:center; cursor:pointer } .ed-sigue input { accent-color:var(--ac) } .ed-atajos { font-size:12px; color:var(--suave); flex-basis:100% }
+.ed-escenas { display:flex; flex-wrap:wrap; gap:6px } .ed-chip { min-height:30px; padding:2px 11px; font-size:12.5px; border-radius:15px } .ed-chip.activa { border-color:var(--ac); color:var(--ac) } .ed-chip.ojo { box-shadow:inset 3px 0 0 var(--mal) }
+.ed-marco { display:flex; height:min(64vh,760px); border:1px solid var(--borde); border-radius:8px; background:#0f0f15; overflow:hidden }
+.ed-canal { width:50px; flex:none; padding:10px 8px 10px 0; text-align:right; color:#5d5d78; overflow:hidden; white-space:pre; user-select:none; border-right:1px solid #24242f }
+.ed-zona { position:relative; flex:1; min-width:0; overflow:hidden }
+.ed-canal, .ed-color, textarea.ed-texto { font:13px/20px "Cascadia Code","JetBrains Mono",Consolas,monospace; tab-size:2 }
+.ed-color, textarea.ed-texto { position:absolute; inset:0; margin:0; padding:10px; white-space:pre; overflow:auto; border:0; border-radius:0; background:transparent; width:100%; height:100% }
+.ed-color { color:#d8d8e4; pointer-events:none; scrollbar-width:none } .ed-color::-webkit-scrollbar { display:none }
+textarea.ed-texto { color:transparent; caret-color:#fff; resize:none; outline:none; min-height:0 } textarea.ed-texto::selection { background:rgba(232,161,60,.35); color:transparent } textarea.ed-texto:disabled { opacity:1 }
+.ed-color .k { color:#8fc7ff } .ed-color .s { color:#f2c58a } .ed-color .n { color:#b5e48c } .ed-color .b { color:#ff9ad5 } .ed-color .p { color:#7c7c96 }
+.ed-raya { position:absolute; left:0; right:0; height:20px; background:rgba(255,90,80,.22); border-left:3px solid var(--mal); pointer-events:none }
+.ed-menu { position:absolute; z-index:5; margin:0; padding:4px; list-style:none; background:var(--sup); border:1px solid var(--borde); border-radius:8px; max-height:220px; overflow:auto; min-width:190px; font:13px/1.4 Consolas,monospace; box-shadow:0 8px 24px rgba(0,0,0,.45) }
+.ed-menu li { padding:3px 8px; border-radius:5px; cursor:pointer } .ed-menu li.sel { background:var(--ac); color:#261703 }
+.ed-pista { font-size:13px; color:var(--ojo); min-height:20px }
+</style>
+</head>
+<body>
+<header><a href="../">← Estudio de videos</a><h1>Cine 3D</h1><a href="GUIA-IA.md" download>Guía para la IA</a><select id="ejemplos" aria-label="Elegir un guion"></select><button id="b-guion" title="Abre uno o varios guiones guardados en .json. También puedes arrastrarlos a la página">Abrir guion (JSON)</button><input id="f-guion" type="file" accept=".json,.txt,.md,application/json" multiple hidden><button id="b-voz">Añadir voz</button><input id="f-voz" type="file" accept="audio/*,.srt,.vtt" multiple hidden><button id="b-musica">Añadir música</button><input id="f-musica" type="file" accept="audio/*" hidden><button id="foto">Guardar imagen</button>
+<select id="tam" aria-label="Tamaño del video"><option value="1080">1080p</option><option value="720">720p</option></select><button id="bajar" class="pri">Descargar MP4</button></header>
+<main>
+  <section>
+    <canvas id="vista" width="1280" height="720" aria-label="Vista previa"></canvas>
+    <div class="ctl"><button id="play" aria-label="Reproducir o pausar">Reproducir</button><input id="pos" type="range" min="0" value="0" aria-label="Posición"><span id="tiempo"></span></div>
+    <div class="fila"><h2 id="t-hoja">Escenas</h2><button id="ver" aria-pressed="false">Ver los cortes</button></div>
+    <div id="hoja"></div>
+  </section>
+  <section>
+    <div class="fila"><h2><label for="guion">Guion (editor de código)</label></h2><div><button id="b-texto" title="Copia todo lo que se dice, en orden, para pegarlo en una IA de voz">Copiar texto para la voz</button><button id="b-guardar" title="Descarga este guion en .json (Ctrl+S)">Guardar guion</button></div></div>
+    <textarea id="guion" spellcheck="false"></textarea>
+    <h2>Revisión automática</h2>
+    <p id="datos"></p>
+    <ul id="avisos" aria-live="polite"></ul>
+  </section>
+</main>
+<dialog id="d-voz" aria-labelledby="t-voz">
+  <h2 id="t-voz">Texto para la voz</h2>
+  <p id="p-voz"></p>
+  <div id="modos"><label><input type="radio" name="modo" value="solo" checked> Solo las frases (una voz para todo)</label><label><input type="radio" name="modo" value="nombres"> Con el nombre de quien habla (una voz por personaje)</label></div>
+  <textarea id="texto-voz" readonly aria-label="Texto para la voz"></textarea>
+  <div class="fila"><button id="cerrar-voz">Cerrar</button><button id="copiar-voz" class="pri">Copiar</button></div>
+</dialog>
+<script src="../retro3d/maqueta-piezas.js?v=2026.12.25-d"></script>
+<script src="../retro3d/maqueta-utileria.js?v=2026.12.25-d"></script>
+<script src="../retro3d/texturas.js?v=2026.12.25-d"></script>
+<script src="../retro3d/letras.js?v=2026.12.25-d"></script>
+<script src="../retro3d/pantallas.js?v=2026.12.25-d"></script>
+<script src="../retro3d/rostro.js?v=2026.12.25-d"></script>
+<script src="../retro3d/figuras.js?v=2026.12.25-d"></script>
+  <script src="../retro3d/humano.js?v=2026.12.25-d"></script>
+<script src="../retro3d/piezas.js?v=2026.12.25-d"></script>
+<script src="../retro3d/ambiente.js?v=2026.12.25-d"></script>
+<script src="../retro3d/escenarios.js?v=2026.12.25-d"></script>
+<script src="../retro3d/escenarios2.js?v=2026.12.25-d"></script>
+<script src="../retro3d/sonidos.js?v=2026.12.25-d"></script>
+<script src="../retro3d/voz.js?v=2026.12.25-d"></script>
+<script src="../retro3d/acabado.js?v=2026.12.25-d"></script>
+<script src="../retro3d/estado.js?v=2026.12.25-d"></script>
+<script src="../retro3d/lenguaje.js?v=2026.12.25-d"></script>
+<script src="../retro3d/guion.js?v=2026.12.25-d"></script>
+<script src="../retro3d/mp4.js?v=2026.12.25-d"></script>
+<script src="../retro3d/motor.js?v=2026.12.25-d"></script>
+<script src="motor.js?v=2026.12.25-d"></script>
+<script src="editor.js?v=2026.12.25-d"></script>
+<script src="ejemplo.js?v=2026.12.25-d"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id), T = window.Cine3D, vista = $('vista'), ctx = vista.getContext('2d');
+  let ED = null, motor = null, guion = null, comp = null, voz = null, oido = null, musica = null, mezcla, actx = null, fuente = null, verCortes = false, postura = 0, jugando = false, t0 = 0, p0 = 0, tanda = 0, perdidas = 0, exportando = false, cancelar = false;
+  const nodo = (tag, txt, cls) => { const e = document.createElement(tag); if (txt) e.textContent = txt; if (cls) e.className = cls; return e; };
+  const linea = (donde, texto, cls) => { const li = nodo('li', '', cls); if (donde) li.append(nodo('b', donde + ': ')); li.append(texto); $('avisos').append(li); };
+  const total = () => Math.max(1, Math.round(comp.dur * comp.ritmo)), seg = (p) => (p + 0.01) / comp.ritmo;
+  function mostrar(p) { if (!comp || exportando) return; postura = Math.max(0, Math.min(total() - 1, p)); motor.pintar(ctx, comp, seg(postura), vista.width, vista.height); $('pos').value = postura; $('tiempo').textContent = `${(postura / comp.ritmo).toFixed(1)} / ${comp.dur.toFixed(1)} s`; }
+  function bucle() { if (!jugando) return; const p = p0 + Math.floor((performance.now() - t0) * comp.ritmo / 1000); if (p >= total()) { mostrar(total() - 1); parar(); return; } if (p !== postura) { perdidas += Math.min(2, Math.max(0, p - postura - 1)); if (perdidas > 8 && !chica) { chica = true; medida(); } mostrar(p); } requestAnimationFrame(bucle); }   // equipo lento: vista previa más pequeña (el MP4 no cambia)
+  let chica = false; const medida = () => { const { W, H } = comp.fmt, k = (chica ? 540 : 1080) / Math.min(W, H), w = Math.round(W * k / 2) * 2, h = Math.round(H * k / 2) * 2; if (vista.width !== w || vista.height !== h) { vista.width = w; vista.height = h; } };
+  const callar = () => { if (fuente) { try { fuente.stop(); } catch (e) { /* ya había terminado */ } fuente = null; } };
+  function parar() { callar(); jugando = false; $('play').textContent = 'Reproducir'; }
+  async function jugar() { if (!comp || exportando) return; actx = actx || new AudioContext(); const C0 = comp; if (mezcla === undefined) { $('play').textContent = 'Preparando…'; mezcla = await T.mezclar(comp, { voz, musica }); if (comp !== C0 || exportando) return; } const audio = mezcla; if (postura >= total() - 1) mostrar(0); jugando = true; perdidas = 0; p0 = postura; t0 = performance.now(); if (audio && postura / comp.ritmo < audio.duration) { fuente = actx.createBufferSource(); fuente.buffer = audio; fuente.connect(actx.destination); actx.resume(); fuente.start(0, postura / comp.ritmo); } $('play').textContent = 'Pausar'; bucle(); }
+  async function hoja() {
+    const mia = ++tanda, C = comp; $('hoja').replaceChildren();
+    const { W, H } = C.fmt, w = W > H ? 480 : 300, h = Math.round(w * H / W), P = 1 / C.ritmo, L = [];
+    if (verCortes) C.escenas.slice(1).forEach((e) => [-3, -1, 0, 2].forEach((d) => L.push([e.ini + d * P + 1e-3, `${d < 0 ? 'sale ' + e.i : 'entra ' + (e.i + 1)} · ${e.corte ? e.corte.tipo : 'seco'}`]))); else for (const e of C.escenas) for (const p of e.planos) { const d = p.fin - p.ini; for (const k of d > 2.6 ? [0.2, 0.55, 0.92] : d > 1.2 || e.planos.length < 2 ? [0.2, 0.8] : [0.5]) { const t = e.ini + p.ini + d * k; L.push([t, `${t.toFixed(1)} s · ${e.i + 1}. ${e.nombre}`]); } }
+    for (const [t, rotulo] of L) {
+      const b = nodo('button'), m = nodo('canvas'); m.width = w; m.height = h; b.append(m, nodo('span', rotulo)); b.onclick = () => { parar(); mostrar(Math.floor(t * C.ritmo)); }; $('hoja').append(b);
+      await new Promise((r) => setTimeout(r, 0)); while (jugando || exportando) { await new Promise((r) => setTimeout(r, 200)); if (mia !== tanda) return; } if (mia !== tanda) return;
+      motor.pintar(m.getContext('2d'), C, t, w, h);
+    }
+    document.documentElement.dataset.hoja = '1';
+  }
+  function aplicar() {
+    parar(); $('b-texto').disabled = true; $('avisos').replaceChildren(); $('bajar').disabled = $('foto').disabled = true; delete document.documentElement.dataset.hoja;
+    if (!T) { linea('Motor', 'no se cargaron los archivos del motor. Recarga la página con Ctrl+Shift+R.', 'grave'); return; }
+    try { guion = JSON.parse($('guion').value); } catch (e) { linea('JSON', e.message, 'grave'); if (ED) ED.error(e.message); return; }
+    try { motor = motor || new T.Motor(); } catch (e) { linea('Navegador', e.message, 'grave'); return; }
+    let nuevo; try { nuevo = T.compilar(guion, { voz: oido }); } catch (e) { linea('Guion', e.message, 'grave'); return; }
+    if (voz && !nuevo.hablado) nuevo.avisos.push({ donde: 'Voz', texto: 'ninguna escena tiene "dice": escribe ahí lo que dice la voz para que las escenas y los subtítulos la sigan.' }); nuevo.avisos.forEach((a) => linea(a.donde, a.texto, a.grave ? 'grave' : 'ojo')); if (!nuevo.avisos.length) linea('', 'Sin problemas.', 'bien');
+    comp = nuevo; if (ED) ED.avisos(nuevo.avisos); $('b-texto').disabled = !frasesVoz().length; mezcla = undefined; medida(); $('bajar').disabled = $('foto').disabled = false; $('pos').max = total() - 1; mostrar(Math.min(postura, total() - 1));
+    $('datos').textContent = `${comp.dur.toFixed(1)} s · ${comp.escenas.length} escenas · ${comp.ritmo} cuadros por segundo · ${!comp.hablado ? (voz ? 'con audio' : 'sin voz') : comp.modoVoz === 'voz' ? 'sigue tu voz' : comp.modoVoz === 'srt' ? 'sigue los subtítulos' : 'ritmo de voz estimado'}${musica ? ' · con música' : ''} · guion de ${(JSON.stringify(guion).length / 1024).toFixed(1)} KB`; hoja();
+  }
+  const guardar = (blob, ext) => { const a = nodo('a'); a.href = URL.createObjectURL(blob); a.download = (comp.titulo.replace(/[^\p{L}\p{N}]+/gu, '_') || 'cine3d') + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+  $('foto').onclick = () => vista.toBlob((b) => guardar(b, '.png'));
+  $('bajar').onclick = async () => {
+    if (exportando) { cancelar = true; return; } parar(); exportando = true; cancelar = false; const C = comp, k = Number($('tam').value) / Math.min(C.fmt.W, C.fmt.H), w = Math.round(C.fmt.W * k / 2) * 2, h = Math.round(C.fmt.H * k / 2) * 2, bloquea = (v) => ['guion', 'ejemplos', 'b-guion', 'b-voz', 'b-musica', 'ver', 'foto', 'tam', 'play', 'pos'].forEach((k) => { $(k).disabled = v; }); bloquea(true);
+    try { $('bajar').textContent = 'Preparando…'; const b = await T.exportarMP4(motor, C, { w, h, audio: await T.mezclar(C, { voz, musica }), avance: (u) => { $('bajar').textContent = `Cancelar (${Math.round(u * 100)} %)`; }, cancela: () => cancelar }); if (b) guardar(b, '.mp4'); } catch (e) { linea('Video', e.message, 'grave'); } finally { exportando = false; bloquea(false); $('bajar').textContent = 'Descargar MP4'; mostrar(postura); }
+  };
+  $('play').onclick = () => (jugando ? parar() : jugar()); $('pos').oninput = () => { parar(); mostrar(+$('pos').value); };
+  let esp; $('guion').oninput = () => { clearTimeout(esp); esp = setTimeout(aplicar, 500); };
+  function bonito(v, sangria = '') { const corto = JSON.stringify(v); if (v === null || typeof v !== 'object' || corto.length + sangria.length < 110) return corto; const s = sangria + '  ', lista = Array.isArray(v), l = lista ? v.map((x) => s + bonito(x, s)) : Object.entries(v).map(([k, x]) => `${s}${JSON.stringify(k)}: ${bonito(x, s)}`); return `${lista ? '[' : '{'}\n${l.join(',\n')}\n${sangria}${lista ? ']' : '}'}`; }
+  const E = window.GUION_EJEMPLOS || []; let puesto = '', elegido = 0; E.forEach((x, i) => $('ejemplos').append(new Option('Ejemplo: ' + x.titulo, i)));
+  const cargar = (i = 0) => { elegido = i; puesto = bonito(E[i] || {}); $('ejemplos').value = i; $('guion').value = puesto; postura = 0; aplicar(); };
+  $('ejemplos').onchange = () => { const i = +$('ejemplos').value; if ($('guion').value === puesto || confirm('Se perderá el guion que tienes escrito. ¿Cargar el ejemplo?')) cargar(i); else $('ejemplos').value = elegido; };
+  $('ver').onclick = () => { verCortes = !verCortes; $('hoja').classList.toggle('cortes', verCortes); $('ver').setAttribute('aria-pressed', verCortes); $('ver').textContent = verCortes ? 'Ver las escenas' : 'Ver los cortes'; $('t-hoja').textContent = verCortes ? 'Cortes: justo antes y justo después' : 'Escenas'; if (comp) hoja(); };
+  const rotulos = () => { $('b-voz').textContent = voz ? 'Quitar la voz' : 'Añadir voz'; $('b-musica').textContent = musica ? 'Quitar la música' : 'Añadir música'; };
+  const decodifica = async (f) => { actx = actx || new AudioContext(); try { return await actx.decodeAudioData(await f.arrayBuffer()); } catch (e) { throw new Error('no pude leer ese audio. Prueba con MP3, WAV o M4A.'); } };
+  // texto para una IA de voz: las mismas frases, y en el mismo orden, con que el motor sincroniza el audio
+  function frasesVoz() {
+    const L = comp.paraVoz || (Array.isArray(guion.escenas) ? guion.escenas : []).map((e) => ({ quien: '', di: e && e.dice }));
+    return L.map((f) => ({ quien: f.quien, di: typeof f.di === 'string' ? f.di.replace(/\s+/g, ' ').trim() : '' })).filter((f) => /[\p{L}\p{N}]/u.test(f.di)).map((f) => ({ ...f, di: /[.!?…]["»”')]*$/.test(f.di) ? f.di : f.di.replace(/[,;:]$/, '') + '.' }));
+  }
+  const textoVoz = (nombres) => frasesVoz().map((f) => (nombres ? (f.quien || 'Narrador') + ': ' : '') + f.di).join('\n\n');
+  let espCopia; const copiado = (b, t) => { clearTimeout(espCopia); b.textContent = '¡Copiado!'; espCopia = setTimeout(() => { b.textContent = t; }, 2000); };
+  const ponTexto = () => { $('texto-voz').value = textoVoz(document.querySelector('[name=modo]:checked').value === 'nombres'); };
+  $('b-texto').onclick = async () => {
+    const F = frasesVoz(), quienes = [...new Set(F.map((f) => f.quien || 'Narrador'))], varios = quienes.length > 1;
+    if (!varios) try { await navigator.clipboard.writeText(textoVoz(false)); copiado($('b-texto'), 'Copiar texto para la voz'); return; } catch (e) { /* sin permiso para copiar: se muestra el texto */ }
+    $('modos').hidden = !varios; document.querySelector('[name=modo][value=' + (varios ? 'nombres' : 'solo') + ']').checked = true; ponTexto(); $('copiar-voz').textContent = 'Copiar';
+    $('p-voz').textContent = `${F.length} ${F.length === 1 ? 'frase' : 'frases'}${varios ? ' · hablan ' + quienes.join(', ') : ''}. Genera un solo audio, en este orden y sin cambiar las palabras.`; $('d-voz').showModal();
+  };
+  document.querySelectorAll('[name=modo]').forEach((r) => { r.onchange = ponTexto; });
+  $('cerrar-voz').onclick = () => $('d-voz').close();
+  $('copiar-voz').onclick = async () => { const c = $('texto-voz'); try { await navigator.clipboard.writeText(c.value); } catch (e) { c.focus(); c.select(); if (!document.execCommand('copy')) return; } copiado($('copiar-voz'), 'Copiar'); };
+  // abrir un guion: sirve el .json tal cual o la respuesta de una IA con el JSON dentro de un bloque de código
+  function abrirGuiones(L) {
+    const malos = [], nuevos = []; document.querySelectorAll('.de-archivo').forEach((x) => x.remove());
+    for (const { nombre, texto } of L) {
+      const bloque = texto.match(/```[a-z]*\s*\n([\s\S]*?)```/i), s = (bloque ? bloque[1] : texto).trim(); let G;
+      try { G = JSON.parse(s); } catch (e) { malos.push({ nombre, s, error: 'el JSON tiene un error: ' + e.message }); continue; }
+      if (G && Array.isArray(G.diapositivas)) malos.push({ nombre, error: 'es un proyecto del editor, no un guion. Ábrelo en la portada, con «Importar JSON».' });
+      else if (!G || !Array.isArray(G.escenas)) malos.push({ nombre, error: 'no es un guion: le falta la lista "escenas".' });
+      else nuevos.push([G, nombre]);
+    }
+    const roto = !nuevos.length && malos.length === 1 && malos[0].s;
+    if ((nuevos.length || roto) && $('guion').value !== puesto && !confirm('Se perderá el guion que tienes escrito. ¿Abrir el archivo?')) return;
+    for (const [G, nombre] of nuevos) { E.push(G); $('ejemplos').append(new Option('Guion: ' + (typeof G.titulo === 'string' && G.titulo ? G.titulo : nombre.replace(/\.\w+$/, '')), E.length - 1)); }
+    if (nuevos.length) cargar(E.length - nuevos.length);
+    else if (roto) { $('guion').value = roto; postura = 0; aplicar(); }   // se deja a la vista para corregirlo
+    malos.forEach((m) => { if (m.s !== roto || !roto) linea(m.nombre, m.error, 'grave de-archivo'); });
+  }
+  const esGuion = (f) => /\.(json|txt|md)$/i.test(f.name) || f.type === 'application/json';
+  async function recibir(L, como) {
+    const G = L.filter(esGuion); if (G.length) abrirGuiones(await Promise.all(G.map(async (f) => ({ nombre: f.name, texto: await f.text() }))));
+    for (const f of L) if (!esGuion(f)) try { await abrir(f, como); } catch (e) { linea('Archivo', e.message, 'grave'); }
+  }
+  $('b-guion').onclick = () => $('f-guion').click();
+  $('f-guion').onchange = () => { const L = [...$('f-guion').files]; $('f-guion').value = ''; recibir(L); };
+  $('b-guardar').onclick = () => guardar(new Blob([$('guion').value], { type: 'application/json' }), '.json');
+  addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  addEventListener('drop', (e) => { const L = [...e.dataTransfer.files]; if (!L.length) return; e.preventDefault(); if (!exportando) recibir(L); });
+  async function abrir(f, como = 'voz') {   // los archivos se quedan en este equipo
+    if (/\.(srt|vtt)$/i.test(f.name)) { const s = T.leerSRT(await f.text()); if (!s.length) throw new Error('no encontré subtítulos en ese archivo.'); let G; try { G = JSON.parse($('guion').value); } catch (e) { throw new Error('corrige primero el guion: el JSON no se puede leer.'); } G.srt = s; $('guion').value = bonito(G); aplicar(); return; }
+    const b = await decodifica(f); if (como === 'musica') musica = b; else { voz = b; oido = T.analizarVoz(b); } rotulos(); aplicar();
+  }
+  for (const k of ['voz', 'musica']) {
+    $('b-' + k).onclick = () => { if (k === 'voz' ? voz : musica) { if (k === 'voz') voz = oido = null; else musica = null; rotulos(); aplicar(); } else $('f-' + k).click(); };
+    $('f-' + k).onchange = async () => { const L = [...$('f-' + k).files]; $('f-' + k).value = ''; for (const f of L) try { await abrir(f, k); } catch (e) { linea('Archivo', e.message, 'grave'); } };
+  }
+  ED = window.CineEditor ? window.CineEditor.montar($('guion'), { ir: (k) => { const e = comp && comp.escenas[k]; if (e && !exportando) { parar(); mostrar(Math.floor((e.ini + Math.min(0.5, e.dur / 3)) * comp.ritmo)); } }, guardar: () => $('b-guardar').click(), aplicar, bonito }) : null;
+  Promise.race([document.fonts.load('700 27px Poppins', 'Aé'), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { cargar(); document.documentElement.dataset.listo = '1'; });
+  window.CineUI = { mostrar: (s) => { parar(); mostrar(Math.floor(s * comp.ritmo)); }, jugar, parar, aplicar, cargar, abrir, recibir, get voz() { return voz; }, get musica() { return musica; }, get oido() { return oido; }, get comp() { return comp; }, get motor() { return motor; }, get postura() { return postura; } };
+})();
+</script>
+</body>
+</html>

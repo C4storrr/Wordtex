@@ -1,0 +1,38 @@
+// Guiones de ejemplo. El primero es vertical (TikTok, Shorts); los otros dos, horizontales (YouTube).
+window.GUION_EJEMPLOS = [
+  {
+    titulo: 'Por qué el cielo es azul', formato: 'tiktok', estilo: 'pizarra',
+    escenas: [
+      { nombre: 'Gancho', dice: '¿Por qué el cielo es azul, si el espacio es negro?',
+        dibuja: [{ id: 't', titulo: '¿Por qué el cielo es azul?' }, { id: 'nube', dibujo: 'nube', tam: 400, pos: [280, 790], color: 'azul', relleno: 'azul', con: 'azul', anima: 'flota' }, { id: 'luna', dibujo: 'luna', tam: 360, pos: [730, 790], color: 'amarillo', con: 'espacio' }, { dibujo: 'pregunta', tam: 250, pos: [505, 1120], color: 'amarillo', con: 'negro', anima: 'balancea' }] },
+      { nombre: 'La luz', dice: 'La luz del sol parece blanca, pero lleva todos los colores juntos.',
+        dibuja: [{ id: 'sol', dibujo: 'sol', tam: 360, pos: [250, 440], color: 'amarillo', relleno: 'amarillo', anima: 'gira' }, { texto: 'luz blanca', pos: [690, 440], tam: 100, ancho: 300, con: 'blanca' }, { id: 'r', texto: 'rojo', color: 'rojo', tam: 112, pos: [270, 790], con: 'todos' }, { texto: 'naranja', color: 'naranja', tam: 112, pos: [710, 790] }, { texto: 'amarillo', color: 'amarillo', tam: 112, pos: [270, 960] }, { texto: 'verde', color: 'verde', tam: 112, pos: [710, 960] }, { id: 'a', texto: 'azul', color: 'azul', tam: 112, pos: [270, 1130] }, { texto: 'violeta', color: 'morado', tam: 112, pos: [710, 1130] }] },
+      { nombre: 'El choque', pausa: 0.6, dice: 'Cuando entra en el aire, choca con moléculas diminutas.',
+        dibuja: [{ id: 'sol', dibujo: 'sol', tam: 320, pos: [240, 410], color: 'amarillo', con: 'cuando' }, { id: 'mol', trazos: [{ puntos: [[35, 15], [60, 25], [70, 50], [60, 75], [35, 85], [10, 75], [0, 50], [10, 25]], curva: true, cierra: true, relleno: 'verde' }, { puntos: [[95, 15], [120, 25], [130, 50], [120, 75], [95, 85], [70, 75], [60, 50], [70, 25]], curva: true, cierra: true, relleno: 'verde' }], color: 'verde', tam: 300, pos: [690, 1060], texto: 'molécula', con: 'choca' }, { flecha: ['sol', 'mol'], color: 'amarillo', con: 'aire', grosor: 9 }, { texto: 'aire', tam: 150, color: 'azul', pos: [230, 1060], con: 'aire' }, { texto: '¡pum!', tam: 150, pos: [730, 700], color: 'naranja', con: 'diminutas' }] },
+      { nombre: 'Rojo contra azul', dice: 'La luz roja pasa casi derecho. La azul rebota mucho más, en todas las direcciones.',
+        dibuja: [{ texto: 'luz roja', color: 'rojo', tam: 112, pos: [270, 330] }, { flecha: [[90, 470], [920, 470]], color: 'rojo', grosor: 10, con: 'pasa' }, { texto: 'luz azul', color: 'azul', tam: 112, pos: [270, 680] }, { id: 'p', forma: 'circulo', ancho: 100, alto: 100, pos: [520, 960], color: 'verde', con: 'rebota' }, { flecha: [[80, 960], [450, 960]], color: 'azul', grosor: 10 }, { flecha: [[570, 910], [780, 730]], color: 'azul', con: 'todas' }, { flecha: [[590, 960], [930, 960]], color: 'azul' }, { flecha: [[570, 1010], [780, 1190]], color: 'azul' }, { flecha: [[470, 1010], [270, 1190]], color: 'azul' }] },
+      { nombre: 'Por eso', dice: 'Por eso el azul te llega desde todo el cielo. Y al atardecer, la luz cruza más aire: el azul se queda en el camino y vemos el rojo.',
+        dibuja: [{ id: 'yo', dibujo: 'persona', gesto: 'senala', tam: 480, pos: [230, 1030], con: 'llega' }, { texto: 'azul por todos lados', color: 'azul', tam: 116, pos: [505, 360], ancho: 860, con: 'cielo' }, { id: 'cerro', dibujo: 'montana', tam: 450, pos: [700, 1080], con: 'atardecer' }, { id: 'ocaso', dibujo: 'sol', tam: 230, pos: [820, 790], color: 'rojo', relleno: 'naranja', con: 'cruza' }, { id: 'ro', texto: 'queda el rojo', color: 'rojo', tam: 116, pos: [420, 640], con: 'vemos' }, { subraya: 'ro', color: 'rojo' }] },
+      { nombre: 'Cierre', dice: 'Así que mira arriba: no ves el cielo, ves luz que rebotó.',
+        dibuja: [{ id: 'ojo', dibujo: 'ojo', tam: 600, pos: [505, 520], con: 'mira', relleno: 'azul' }, { id: 'f', texto: 'Ves luz que rebotó', tam: 150, pos: [505, 1010], ancho: 800, con: 'ves luz' }, { encierra: 'f', palabra: 'luz' }] },
+    ],
+  },
+  {
+    titulo: 'El ciclo del agua', formato: 'youtube', estilo: 'pizarra', subtitulos: false,
+    escenas: [
+      { nombre: 'Pregunta', dice: 'El agua que tomas hoy quizá la bebió un dinosaurio.', dibuja: [{ titulo: '¿De dónde viene tu agua?', con: 'el' }, { id: 'vaso', dibujo: 'vaso', tam: 420, pos: [600, 640], relleno: 'azul', con: 'tomas' }, { id: 'h', dibujo: 'hueso', tam: 380, pos: [1320, 640], con: 'dinosaurio' }, { flecha: ['h', 'vaso'], curva: 0.4, color: 'amarillo', texto: 'la misma' }] },
+      { nombre: 'El ciclo', dice: 'El sol calienta el mar y el agua sube como vapor. Arriba se enfría y forma nubes. Cuando las gotas pesan, cae la lluvia, y los ríos la devuelven al mar.',
+        dibuja: [{ id: 'sol', dibujo: 'sol', tam: 260, pos: [300, 230], color: 'amarillo', relleno: 'amarillo', anima: 'gira' }, { id: 'mar', dibujo: 'ola', tam: 380, pos: [380, 800], color: 'azul' }, { id: 'vapor', flecha: [[560, 700], [780, 400]], curva: 0.25, color: 'naranja', texto: 'vapor', con: 'sube' }, { id: 'nube', dibujo: 'nube', tam: 400, pos: [1010, 260], con: 'nubes' }, { id: 'cerro', dibujo: 'montana', tam: 460, pos: [1500, 720], con: 'lluvia' }, { id: 'cae', flecha: [[1180, 330], [1400, 500]], curva: -0.2, color: 'azul', texto: 'lluvia', con: 'cae' }, { id: 'rio', flecha: [[1260, 880], [640, 860]], curva: -0.15, color: 'azul', texto: 'ríos', con: 'ríos' }] },
+      { nombre: 'De cerca', entra: 'sigue', dice: 'Es la misma agua, dando vueltas desde hace miles de millones de años.', camara: [{ a: 'nube', con: 'misma', zoom: 1.5 }, { a: 'todo', con: 'vueltas' }], dibuja: [{ encierra: 'nube', con: 'agua' }] },
+      { nombre: 'Reparto', dice: 'Pero casi toda es salada. Solo unas dos o tres gotas de cada cien son dulces.', dibuja: [{ titulo: 'Agua de la Tierra' }, { grafico: 'barras', datos: [{ nombre: 'salada', valor: 97.5, color: 'azul', con: 'salada' }, { nombre: 'dulce', valor: 2.5, color: 'verde', con: 'dulces' }], sufijo: ' %', ancho: 800, alto: 560, pos: [600, 640] }, { id: 'g', dibujo: 'gota', tam: 300, pos: [1400, 560], color: 'verde', relleno: 'verde', con: 'gotas', anima: 'late' }, { texto: 'cuídala', debajo: 'g', tam: 84, color: 'verde' }] },
+    ],
+  },
+  {
+    titulo: 'La escalera y Pitágoras', formato: 'youtube', estilo: 'papel',
+    escenas: [
+      { nombre: 'Problema', dice: 'Tienes una escalera de cinco metros y la apoyas a tres metros de la pared. ¿Hasta dónde llega?', dibuja: [{ id: 'pared', linea: [[1300, 180], [1300, 860]], con: 'tienes', grosor: 10 }, { id: 'piso', linea: [[700, 860], [1300, 860]], grosor: 10, con: 'tienes' }, { id: 'esc', linea: [[850, 860], [1300, 260]], color: 'azul', grosor: 11, con: 'escalera' }, { id: 'c5', texto: '5 m', tam: 96, color: 'azul', pos: [980, 500], con: 'cinco' }, { id: 'c3', texto: '3 m', tam: 96, color: 'verde', pos: [1080, 950], con: 'tres' }, { id: 'x', texto: '¿?', tam: 120, color: 'rojo', pos: [1420, 560], con: 'hasta' }] },
+      { nombre: 'Fórmula', entra: 'desliza', dice: 'Pitágoras dice que los lados cortos, al cuadrado y sumados, dan el lado largo al cuadrado.', dibuja: [{ titulo: 'Teorema de Pitágoras' }, { id: 'f', formula: 'a^2 + b^2 = c^2', tam: 190, pos: [960, 480], con: 'lados' }, { encierra: 'f', con: 'dan' }] },
+      { nombre: 'Cuenta', entra: 'sigue', dice: 'Cinco al cuadrado es veinticinco. Le restas nueve y quedan dieciséis. La raíz de dieciséis es cuatro.', dibuja: [{ id: 'p1', formula: 'b^2 = 25 − 9 = 16', tam: 130, pos: [960, 720], con: 'veinticinco' }, { id: 'p2', formula: 'b = √{16} = 4 m', tam: 130, pos: [960, 900], color: 'rojo', con: 'raíz' }] },
+    ],
+  },
+];
