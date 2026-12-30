@@ -1,0 +1,8 @@
+\begin{tikzpicture}
+\begin{axis}[width=9cm, height=6cm, xlabel={$x$ (m)}, ylabel={$M$ (kN·m)}, grid=major, axis lines=left, domain=0:6, samples=60, legend pos=north east]
+\addplot[blue, thick] {10*x - 1.5*x^2};
+\addlegendentry{$M(x)$}
+\addplot[red, dashed] {5*sin(deg(x))};
+\addlegendentry{$5\sin x$}
+\end{axis}
+\end{tikzpicture}

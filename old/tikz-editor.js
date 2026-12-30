@@ -3,7 +3,7 @@
 
 import { h, modal, confirmar, pedir } from './ui.js?v=2026.11.07-p';
 import { dibujarTikz } from './vista-latex.js?v=2026.11.07-p';
-import { libreriasNecesarias } from './tikz.js?v=2026.11.07-p';
+import { libreriasNecesarias } from './tikz.js?v=2026.12.30-motor2';
 import { crearHerramienta } from './tikz-dibujo.js?v=2026.11.07-p';
 import { PLANTILLAS_TIKZ } from './tikz-plantillas.js?v=2026.11.07-p';
 

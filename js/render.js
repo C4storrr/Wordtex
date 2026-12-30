@@ -1,10 +1,13 @@
 // Renderizado de diagramas y fórmulas.
 //
 // Los diagramas usan el intérprete TikZ local que ya incluía Wordtex. Genera
-// SVG directamente en JavaScript: no depende de TikZJax, WebAssembly ni CDNs,
-// y devuelve avisos para las instrucciones que aproxima o no reconoce.
+// SVG directamente en JavaScript: no depende de TikZJax ni WebAssembly, y
+// devuelve avisos para las instrucciones que aproxima o no reconoce. Las
+// fórmulas de los diagramas las dibuja MathJax como trazos (mate-svg.js); el
+// resto del texto usa Latin Modern, con las mismas medidas que LaTeX.
 
-import { tikzSvg } from '../old/tikz.js?v=2026.12.30-librerias';
+import { tikzSvg } from '../old/tikz.js?v=2026.12.30-motor2';
+import { prepararMate, mateSvg } from './mate-svg.js?v=2026.12.30-motor2';
 
 // ── Adaptación al tema claro/oscuro ──────────────────────────────────────
 // Antes los diagramas se invertían con un filtro CSS en modo oscuro, lo que
@@ -23,7 +26,8 @@ export function tieneColor(svg) {
     const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
     if (Math.max(r, g, b) - Math.min(r, g, b) > 12) return true;
   }
-  return false;
+  // \color{red} dentro de una fórmula: MathJax lo escribe con el nombre del color
+  return /\b(?:fill|stroke)="(?!none|currentColor|white|black|gray|url)[a-z]+"/i.test(svg);
 }
 
 // Devuelve { valor, estilo } para un gris/negro/blanco. `prop` = fill | stroke | color.
@@ -37,7 +41,7 @@ function neutro(hex, prop) {
 
 function adaptarEtiqueta(tag) {
   const estilos = [];
-  let t = tag.replace(/\b(fill|stroke)="#([0-9a-f]{6})"/gi, (m, attr, hex) => {
+  let t = tag.replace(/\b(fill|stroke|color)="#([0-9a-f]{6})"/gi, (m, attr, hex) => {
     const r = neutro(hex.toLowerCase(), attr.toLowerCase());
     if (r.estilo) estilos.push(r.estilo);
     return attr + '="' + r.valor + '"';
@@ -51,7 +55,7 @@ function adaptarEtiqueta(tag) {
 
 export function adaptarSvg(svg) {
   if (tieneColor(svg)) return { svg, conColor: true };
-  let out = svg.replace(/<(?:path|circle|ellipse|rect|line|polygon|polyline)\b[^>]*>/g, adaptarEtiqueta);
+  let out = svg.replace(/<(?:path|circle|ellipse|rect|line|polygon|polyline|text|g)\b[^>]*>/g, adaptarEtiqueta);
   // Texto de los nodos (divs dentro de foreignObject): color:#xxxxxx
   out = out.replace(/color:#([0-9a-f]{6})/gi, (m, hex) => {
     const r = neutro(hex.toLowerCase(), 'color');
@@ -59,6 +63,19 @@ export function adaptarSvg(svg) {
   });
   return { svg: out, conColor: false };
 }
+
+// Diagramas que aún se están dibujando (p. ej. esperando a MathJax).
+const pendientes = new Set();
+/** Se resuelve cuando no queda ningún diagrama a medias. La usa la impresión. */
+export async function diagramasListos(ms = 8000) {
+  const limite = new Promise((ok) => setTimeout(ok, ms));
+  while (pendientes.size) {
+    const fin = await Promise.race([Promise.all([...pendientes]).then(() => false), limite.then(() => true)]);
+    if (fin) return;
+  }
+}
+
+const TIENE_FORMULAS = /\$|\\\(|\\\[|\\(?:SI|si|qty|unit|num|ang)\b|\\begin\s*\{(?:axis|semilog|loglog|polaraxis|groupplot)|matrix of math/;
 
 export function crearDiagramaTikZ(codigo) {
   const cont = document.createElement('div');
@@ -70,17 +87,27 @@ export function crearDiagramaTikZ(codigo) {
   marco.appendChild(lienzo);
   cont.appendChild(marco);
 
-  // Se difiere un fotograma para pintar primero el resto de la tarjeta.
-  requestAnimationFrame(() => {
-    if (!cont.isConnected) return;
+  const dibujar = (mate) => {
+    let avisos = [];
     try {
-      const { src, opc } = separarTikzpicture(codigo);
-      const resultado = tikzSvg(src, { opc });
-      const adaptado = adaptarSvg(resultado.svg);
+      const figuras = separarTikzpictures(codigo).map(({ src, opc }) => tikzSvg(src, { opc, mate }));
+      const adaptado = adaptarSvg(figuras.map((f) => f.svg).join('\n'));
       lienzo.innerHTML = adaptado.svg;
       lienzo.dataset.colores = adaptado.conColor ? 'si' : 'no';
+      avisos = [...new Set(figuras.flatMap((f) => f.avisos))];
+    } catch (e) {
+      console.warn('Diagrama TikZ:', e);
+      marco.querySelector('.btn-ampliar')?.remove();
+      lienzo.replaceChildren();
+      const error = document.createElement('p');
+      error.className = 'diagrama-error';
+      error.textContent = 'No se pudo dibujar el diagrama: ' + (e?.message || String(e));
+      lienzo.appendChild(error);
+      return;
+    }
 
-      // Botón para ver la figura en grande (útil en figuras densas y en móvil).
+    // Botón para ver la figura en grande (útil en figuras densas y en móvil).
+    if (!marco.querySelector('.btn-ampliar')) {
       const ampliar = document.createElement('button');
       ampliar.type = 'button';
       ampliar.className = 'btn-ampliar';
@@ -93,31 +120,43 @@ export function crearDiagramaTikZ(codigo) {
         }));
       });
       marco.appendChild(ampliar);
-
-      if (resultado.avisos.length) {
-        const detalles = document.createElement('details');
-        detalles.className = 'diagrama-avisos';
-        const resumen = document.createElement('summary');
-        resumen.textContent = 'El diagrama se mostró con algunas aproximaciones';
-        const lista = document.createElement('ul');
-        for (const aviso of resultado.avisos) {
-          const item = document.createElement('li');
-          item.textContent = aviso;
-          lista.appendChild(item);
-        }
-        detalles.append(resumen, lista);
-        cont.appendChild(detalles);
-      }
-    } catch (e) {
-      console.warn('Diagrama TikZ:', e);
-      marco.querySelector('.btn-ampliar')?.remove();
-      lienzo.replaceChildren();
-      const error = document.createElement('p');
-      error.className = 'diagrama-error';
-      error.textContent = 'No se pudo dibujar el diagrama: ' + (e?.message || String(e));
-      lienzo.appendChild(error);
     }
+
+    cont.querySelector('.diagrama-avisos')?.remove();
+    if (avisos.length) {
+      const detalles = document.createElement('details');
+      detalles.className = 'diagrama-avisos';
+      const resumen = document.createElement('summary');
+      resumen.textContent = 'El diagrama se mostró con algunas aproximaciones';
+      const lista = document.createElement('ul');
+      for (const aviso of avisos) {
+        const item = document.createElement('li');
+        item.textContent = aviso;
+        lista.appendChild(item);
+      }
+      detalles.append(resumen, lista);
+      cont.appendChild(detalles);
+    }
+  };
+
+  // Se difiere un fotograma para pintar primero el resto de la tarjeta. Si las
+  // fórmulas todavía no se pueden componer, se dibuja una versión provisional
+  // y se repite en cuanto MathJax está listo.
+  const tarea = new Promise((fin) => {
+    requestAnimationFrame(async () => {
+      try {
+        if (!cont.isConnected) return;
+        if (!TIENE_FORMULAS.test(codigo)) { dibujar(null); return; }
+        let listo = false;
+        const mate = prepararMate().then((ok) => { listo = ok; return ok; });
+        await Promise.race([mate, new Promise((ok) => setTimeout(ok, 60))]);
+        dibujar(listo ? mateSvg : null);
+        if (!listo && (await mate) && cont.isConnected) dibujar(mateSvg);
+      } finally { fin(); }
+    });
   });
+  pendientes.add(tarea);
+  tarea.finally(() => pendientes.delete(tarea));
 
   return cont;
 }
@@ -152,6 +191,16 @@ export function separarTikzpicture(codigo) {
   const antes = texto.slice(0, ini.index).trim();
   const cuerpo = texto.slice(j, fin).trim();
   return { src: (antes ? antes + '\n' : '') + cuerpo, opc: opc.trim() };
+}
+
+// Un diagrama puede traer varios tikzpicture seguidos (p. ej. la viga y su
+// diagrama de cortante): cada uno se dibuja aparte, uno debajo de otro.
+export function separarTikzpictures(codigo) {
+  const texto = String(codigo || '').trim();
+  const bloques = [...texto.matchAll(/\\begin\s*\{tikzpicture\}[\s\S]*?\\end\s*\{tikzpicture\}/g)];
+  if (bloques.length < 2) return [separarTikzpicture(texto)];
+  const preambulo = texto.slice(0, bloques[0].index);
+  return bloques.map((b) => separarTikzpicture(preambulo + b[0]));
 }
 
 // MathJax carga con defer. Esperamos a typesetPromise para no perder las

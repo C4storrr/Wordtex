@@ -2,7 +2,7 @@
 // Vistas: asignaturas → temas → problemas, más el modo estudio.
 
 import { iniciarStore, sanearProblema, sanearNombreTema, sanearEtiquetas, leerRespaldo } from './store.js?v=2026.12-pend';
-import { crearDiagramaTikZ, tipografiarMatematicas } from './render.js?v=2026.12.30-librerias';
+import { crearDiagramaTikZ, diagramasListos, tipografiarMatematicas } from './render.js?v=2026.12.30-motor2';
 import { avisar, confirmar, normalizar, esFavorito, alternarFavorito } from './ui.js?v=2026.11.22-mejoras';
 import { construirPrompt, analizarRespuestaIA } from './prompt-ia.js?v=2026.12-pend';
 import { registrarSesion, resumen as resumenEstadisticas, borrarEstadisticas } from './estadisticas.js?v=2026.12-pend';
@@ -1227,7 +1227,7 @@ async function imprimir() {
   // fórmulas (MathJax, asíncrono) estén listos antes de abrir el cuadro de impresión.
   avisar('Preparando la impresión…', { ms: 2500 });
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  try { await tipografiarMatematicas(area); } catch { /* sigue igual */ }
+  try { await tipografiarMatematicas(area); await diagramasListos(); } catch { /* sigue igual */ }
   await new Promise((r) => setTimeout(r, 150));
   window.print();
 }

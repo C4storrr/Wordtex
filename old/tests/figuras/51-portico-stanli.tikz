@@ -1,0 +1,13 @@
+\begin{tikzpicture}
+\point{a}{0}{0} \point{b}{0}{3} \point{c}{4}{3} \point{d}{4}{0} \point{e}{2}{3}
+\beam{1}{a}{b} \beam{1}{b}{c} \beam{1}{c}{d}
+\support{3}{a} \support{2}{d}
+\hinge{1}{e}
+\load{1}{b}[180][15mm]
+\load{3}{c}[0]
+\lineload{2}{b}{c}[0.5][1]
+\dimensioning{1}{a}{d}{-1.2}[$4$ m]
+\dimensioning{2}{a}{b}{-1.6}[$3$ m]
+\notation{1}{b}{$B$}[above left]
+\notation{4}{a}{b}[1]
+\end{tikzpicture}

@@ -1,0 +1,9 @@
+\begin{tikzpicture}[>=Stealth]
+\draw[thick] (0,0) -- (3,0) -- (6,0);
+\draw[decorate, decoration={brace, amplitude=6pt, raise=4pt}] (0,0) -- (3,0) node[midway, above=12pt] {$L/2$};
+\draw[decorate, decoration={brace, amplitude=6pt, mirror, raise=4pt}] (0,0) -- (6,0) node[midway, below=12pt] {$L$};
+\draw[thick, postaction={decorate}, decoration={markings, mark=at position 0.5 with {\arrow{Stealth}}}] (0,2) -- (4,3);
+\draw[thick, postaction={decorate}, decoration={markings, mark=between positions 0.2 and 0.8 step 0.3 with {\draw (0,-3pt) -- (0,3pt);}}] (0,1.5) -- (6,1.5);
+\foreach \x [evaluate=\x as \y using \x*\x/10] in {1,...,5} \node[circle, draw, inner sep=1pt] at (\x,-2) {\y};
+\foreach \x [remember=\x as \lastx (initially 0)] in {1,...,4} \draw[->] (\lastx,-3) to[bend left] (\x,-3);
+\end{tikzpicture}

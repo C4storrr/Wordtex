@@ -30,11 +30,15 @@ FORMATO DE SALIDA
     "diagrama":           "(opcional) código TikZ del diagrama del enunciado",
     "respuesta":          "Solución paso a paso con el resultado final.",
     "diagrama_respuesta": "(opcional) código TikZ de un diagrama para la respuesta",
+    "etiquetas":          ["(opcional)", "lista de palabras clave"],
     "fuente":             "Libro, autor o referencia (deja \"\" si no se conoce)"
   }
 
 - "diagrama" y "diagrama_respuesta" son OPCIONALES: inclúyelos solo si el problema
   necesita un dibujo. Si no hace falta, omítelos por completo.
+- "etiquetas" es OPCIONAL: una lista corta (2 a 5) de palabras clave en minúscula
+  que ayuden a buscar y agrupar (p. ej. ["voladizo", "carga puntual"]). Omítela si
+  no aporta nada.
 
 REGLAS DE CADA CAMPO
 - tema: en español, con mayúscula inicial. Usa nombres consistentes entre problemas de
@@ -52,21 +56,44 @@ NOTACIÓN MATEMÁTICA (MathJax)
 - En JSON la barra invertida va DOBLE: \\( \\sigma \\) \\dfrac \\int, etc.
 
 DIAGRAMAS TikZ — QUÉ FUNCIONA EN ESTA PÁGINA
-El navegador convierte el TikZ a SVG con un intérprete propio (no compila LaTeX).
-Para que el dibujo salga fiel, usa SOLO estas instrucciones y mantén la figura en 2D:
-- Líneas y caminos: \\draw, \\fill, \\filldraw, con -- -| |- y cycle.
-- Formas: rectangle, circle, ellipse, arc, grid.
-- Nodos y texto: \\node[...]{...}, \\coordinate, anclas (above, below, left, right).
-- Flechas y cotas: ->, <-, <->, con [thick]/[very thick] y etiquetas node[right]{$P$}.
-- Curvas suaves: .. controls .. o to[out=..,in=..] / to[bend left].
-- Colores de xcolor (red, blue, teal, red!30!blue), opacidad, discontinuas (dashed),
-  esquinas redondeadas (rounded corners), scale/rotate y \\foreach.
-EVITA (el intérprete los aproxima o los ignora, y el dibujo puede salir mal):
-- Librerías o paquetes externos (\\usetikzlibrary, patterns, decorations, 3d, pgfplots).
-- Rellenos con tramas, degradados, sombras y efectos.
-- Diagramas 3D o proyecciones.
-Escribe SOLO el interior del tikzpicture (sin \\begin/\\end); el bloque completo
-también se acepta. Escape JSON: cada barra invertida va DOBLE y los saltos como \n.
+El navegador convierte el TikZ a SVG con un intérprete propio (no compila LaTeX) que ya
+trae las librerías de abajo: NO hace falta \\usetikzlibrary (si lo pones, se ignora).
+- Caminos: \\draw, \\fill, \\filldraw, \\path, \\shade, \\clip con -- -| |- cycle, rectangle, circle,
+  ellipse, arc, grid, .. controls .., to[out=..,in=..], to[bend left], sin, cos, parabola y plot.
+- Nodos: \\node, \\coordinate, above/below/left/right=3pt, right=of a, midway, pos=0.3, sloped, auto,
+  label, pin, fit, align=center con \\\\, text width; \\matrix [matrix of nodes].
+- Coordenadas: polares (30:2), relativas ++(1,0), (A |- B), ($(A)!0.5!(B)$), ($(A)!1cm!90:(B)$),
+  ($(A)!(P)!(B)$), let \\p1=(A) in, name path + name intersections={of=a and b, by=P}.
+- Repetición y cálculo: \\foreach (con ..., varias variables, evaluate, count), \\pgfmathsetmacro,
+  \\newcommand con argumentos, \\ifthenelse y estilos propios nombre/.style={...}.
+- Flechas: ->, <->, |<->| (cotas), -{Stealth}, -{Latex[length=3mm]}, >=Stealth, shorten >=2pt.
+- Apoyos, muros y suelos (patterns): \\fill[pattern=north east lines] (-0.3,-1) rectangle (0,1);
+  también north west lines, crosshatch, dots, bricks y pattern color=brown.
+- Resortes, ondas y llaves (decorations):
+  \\draw[decorate, decoration={coil, amplitude=4pt, segment length=4pt}] (0,0) -- (2,0);
+  también zigzag, snake, bumps, brace (con mirror y raise) y markings con \\arrow{Stealth}.
+- Ángulos: \\pic[draw, ->, "$\\theta$", angle radius=8mm, angle eccentricity=1.3] {angle = A--B--C};
+  y {right angle = A--B--C} (A, B, C son \\coordinate; el arco va de A a C en sentido antihorario).
+- Estructuras (stanli): \\point{a}{0}{0}; \\beam{1}{a}{b}; \\support{1}{a} (1 fijo, 2 móvil, 3 empotrado;
+  tercer argumento [giro]); \\hinge{1}{c}; \\load{1}{b}[90] (fuerza) y \\load{2}{b} (momento);
+  \\lineload{1}{a}{b}; \\dimensioning{1}{a}{b}{-1.2}[$4$ m]; \\notation{1}{a}{$A$}[left].
+- Circuitos (circuitikz): \\draw (0,0) to[V, l=$E$] (0,3) to[R, l=$R$] (3,3) to[L, l=$L$] (3,0) -- (0,0);
+- Formas: circle, ellipse, diamond, regular polygon, trapezium, star, cylinder, cloud, drop shadow.
+- 3D sencillo: coordenadas (x,y,z), o \\tdplotsetmaincoords{70}{110} con [tdplot_main_coords].
+- Gráficas (pgfplots): \\begin{axis}[xlabel={$x$}, ylabel={$y$}, grid=major, axis lines=left, domain=0:2]
+  \\addplot[blue, thick] {x^2}; \\addplot coordinates {(0,0) (1,2)}; \\addlegendentry{...} \\end{axis}.
+  También semilogxaxis, loglogaxis, ybar, symbolic x coords, y dir=reverse (profundidades),
+  fill between[of=f and g] y \\addplot3[surf]. Las trigonométricas usan grados: sin(deg(x)).
+NO FUNCIONA: archivos externos (table de .csv, gnuplot, \\includegraphics), \\graph, groupplots.
+
+PARA QUE LA FIGURA QUEDE BIEN
+- Coordenadas coherentes con los datos y a escala razonable: figura de 6 a 12 cm de ancho.
+- Ninguna etiqueta encima de una línea u otra etiqueta: usa above/below/left/right o fill=white.
+- Las cotas van fuera de la pieza, con |<->|; las fuerzas, con flechas gruesas de otro color.
+- En "diagrama" solo los datos del enunciado: nunca adelantes ahí reacciones ni resultados.
+Escribe solo el interior del tikzpicture; pon el bloque completo \\begin{tikzpicture}[...] ...
+\\end{tikzpicture} si necesitas opciones generales, \\tdplotsetmaincoords o \\begin{axis}. Escape JSON:
+cada barra invertida va DOBLE y los saltos como \n.
 
 REGLAS DE FORMATO
 - JSON válido y estándar: comillas dobles, comas correctas, sin comas finales sobrantes.
@@ -88,7 +115,7 @@ EJEMPLO DE SALIDA (sigue este estilo exactamente)
     "tema": "Flexión",
     "dificultad": "media",
     "enunciado": "Una viga en voladizo de longitud L = 3 m soporta una carga puntual P = 5 kN en su extremo libre. Determine el momento flector máximo.",
-    "diagrama": "\\draw[thick] (0,0) -- (5,0);\n\\draw (-0.4,-0.6) -- (-0.4,0.6);\n\\draw[->,very thick] (5,1.2) -- (5,0.1) node[right]{$P$};\n\\draw[<->] (0,-0.9) -- (5,-0.9) node[below]{$L$};",
+    "diagrama": "\\draw[thick] (0,0) -- (5,0);\n\\fill[pattern=north east lines] (-0.3,-0.6) rectangle (0,0.6);\n\\draw (0,-0.6) -- (0,0.6);\n\\draw[->,very thick] (5,1.2) node[above]{$P = 5$ kN} -- (5,0.05);\n\\draw[|<->|] (0,-0.9) -- (5,-0.9) node[midway, below]{$L = 3$ m};",
     "respuesta": "El momento máximo está en el empotramiento:\n\\( M_{max} = P L = 5 \\times 3 = 15\\ \\text{kN·m} \\)",
     "fuente": "Beer & Johnston, Mecánica de Materiales"
   }
@@ -105,4 +132,5 @@ Ahora convierte los siguientes problemas a ese JSON. Devuelve SOLO el JSON:
 
 - Sirve para **cualquier asignatura** (física, cálculo, química…), no solo mecánica de sólidos: cambia los temas del ejemplo si quieres.
 - Puedes pasarle varios problemas a la vez; la IA los pondrá todos en la misma lista.
-- El intérprete incluido renderiza líneas, nodos, flechas, cotas, figuras, colores, curvas y otras instrucciones habituales de TikZ. Mantén los diagramas simples para obtener una representación fiel.
+- El intérprete dibuja casi todo el TikZ habitual (nodos, `calc`, intersecciones, matrices, pgfplots, `stanli` para estructuras y circuitos básicos). La tabla completa está en el [README](README.md).
+- Para generar temas completos con teoría de repaso y problemas escalonados, usa la skill [`temas-de-estudio`](skill/temas-de-estudio/SKILL.md).

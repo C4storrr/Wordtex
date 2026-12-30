@@ -1,0 +1,14 @@
+\begin{tikzpicture}[>=Stealth, scale=1.2]
+\def\ang{30}
+\coordinate (O) at (0,0); \coordinate (P) at (5,0); \coordinate (Q) at ({5},{5*tan(\ang)});
+\draw[thick, fill=gray!15] (O) -- (P) -- (Q) -- cycle;
+\pic[draw, "$\theta$", angle radius=10mm, angle eccentricity=1.25] {angle = P--O--Q};
+\begin{scope}[shift={({2.5*cos(\ang)},{2.5*sin(\ang)})}, rotate=\ang]
+  \draw[fill=orange!40] (0,0) rectangle (1.2,0.8);
+  \node at (0.6,0.4) {$m$};
+  \draw[->,thick,blue] (0.6,0.8) -- (0.6,2) node[above] {$\vec{N}$};
+  \draw[->,thick,red] (0,0.1) -- (-1,0.1) node[above left] {$\vec{f}_r$};
+  \coordinate (G) at (0.6,0.4);
+\end{scope}
+\draw[->,thick] (G) -- ++(0,-1.6) node[right] {$m\vec{g}$};
+\end{tikzpicture}

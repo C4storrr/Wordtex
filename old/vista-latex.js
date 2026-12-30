@@ -4,7 +4,7 @@
 // Las funciones puras (texParaMate, tipoVistaRaw) también se usan en Node (pruebas, aviso al importar).
 
 import { parsearBloques, parsearInline } from './latex-parse.js?v=2026.11.07-p';
-import { colorCss, tikzSvg } from './tikz.js?v=2026.11.07-p';
+import { colorCss, tikzSvg } from './tikz.js?v=2026.12.30-motor2';
 import { renderMate, mathjaxListo, mateDisponible } from './mathjax.js?v=2026.11.07-p';
 import { expandirMacros, usaMacrosPropias } from './macros.js?v=2026.11.07-p';
 import { nodoDeTex } from './macros-vista.js?v=2026.11.07-p';

@@ -1,0 +1,12 @@
+\begin{tikzpicture}[>=Stealth, scale=1]
+\coordinate (E1) at (0,0); \coordinate (E2) at (4,0.8); \coordinate (E3) at (5,3.5); \coordinate (E4) at (1.2,3.8);
+\draw[thick] (E1) -- (E2) -- (E3) -- (E4) -- cycle;
+\foreach \p/\a in {E1/225, E2/-45, E3/45, E4/135} \node[regular polygon, regular polygon sides=3, draw, fill=white, inner sep=1.5pt, label=\a:{$\p$}] at (\p) {};
+\draw[->, thick] (-1.2,2) -- (-1.2,3.2) node[above] {N};
+\draw[dashed] (E1) -- +(0,1.8);
+\coordinate (NN) at (0,1);
+\pic[draw, <-, "$Az$", angle eccentricity=1.4, angle radius=8mm] {angle = E2--E1--NN};
+\path (E1) -- (E2) node[midway, sloped, below] {80.25 m};
+\path (E2) -- (E3) node[midway, sloped, below] {57.60 m};
+\path (E4) -- (E3) node[midway, sloped, above] {76.03 m};
+\end{tikzpicture}

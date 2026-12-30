@@ -1,0 +1,6 @@
+\begin{tikzpicture}
+\begin{semilogxaxis}[xlabel={Tamaño de partícula $D$ (mm)}, ylabel={Pasa (\%)}, x dir=reverse, grid=both, ymin=0, ymax=100, xmin=0.01, xmax=100]
+\addplot[mark=*, thick, black] coordinates {(75,100) (19,92) (4.75,70) (2,55) (0.425,30) (0.075,8)};
+\draw[red, dashed] (axis cs:0.075,0) -- (axis cs:0.075,100) node[pos=0.8, right] {N.º 200};
+\end{semilogxaxis}
+\end{tikzpicture}

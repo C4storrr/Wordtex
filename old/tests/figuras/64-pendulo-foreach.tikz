@@ -1,0 +1,16 @@
+\begin{tikzpicture}[>=Stealth]
+\newcommand{\Lp}{3}
+\fill[pattern=north east lines] (-1,0) rectangle (1,0.2); \draw[thick] (-1,0) -- (1,0);
+\foreach \a [count=\i from 1] in {-30,-15,0} {
+  \pgfmathsetmacro{\op}{0.25*\i}
+  \draw[opacity=\op] (0,0) -- (\a-90:\Lp);
+  \shade[ball color=gray, opacity=\op] (\a-90:\Lp) circle (0.25);
+}
+\draw[thick] (0,0) -- (-60:\Lp) coordinate (m);
+\shade[ball color=red] (m) circle (0.25);
+\draw[->, thick] (m) -- ++(0,-1.2) node[below] {$mg$};
+\draw[->, thick, blue] (m) -- ($(m)!1.2cm!(0,0)$) node[right] {$T$};
+\draw (0,-1) arc (-90:-60:1) node[midway, below] {$\theta$};
+\draw[dashed] (0,0) -- (0,-3.4);
+\ifnum\Lp>2 \node at (2.2,-0.8) {$L=\Lp$ m}; \else \node at (2,-1) {corto}; \fi
+\end{tikzpicture}

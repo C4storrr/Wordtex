@@ -1,0 +1,10 @@
+\begin{tikzpicture}[>=Stealth, scale=0.8]
+\draw[thick, fill=gray!30] (0,0) -- (4,0) -- (4,0.6) -- (2,0.6) -- (1.8,5) -- (1.4,5) -- (1.2,0.6) -- (0,0.6) -- cycle;
+\fill[pattern=north east lines, pattern color=brown] (1.82,5) -- (6.5,5) -- (6.5,0) -- (4,0) -- (4,0.6) -- (2,0.6) -- cycle;
+\draw[thick] (1.8,5) -- (6.5,5);
+\foreach \y in {0.6,1.2,...,4.8} \draw[->,red] ({6.8+(5-\y)*0.35},\y) -- (6.8,\y);
+\draw[red] (6.8,5) -- (8.34,0.6) -- (6.8,0.6) -- cycle;
+\draw[->,very thick,red] (9.6,2.07) -- (8.4,2.07) node[pos=0,right] {$P_a = \tfrac{1}{2} K_a \gamma H^2$};
+\draw[|<->|] (-0.6,0) -- (-0.6,5) node[midway, left] {$H$};
+\draw[<->] (9,0.6) -- (9,2.07) node[midway,right] {$\dfrac{H}{3}$};
+\end{tikzpicture}

@@ -8,7 +8,7 @@
 //     datos vivos.
 //
 // Sube la versión para invalidar la caché al publicar cambios.
-const VERSION = 'banco-v24-librerias';
+const VERSION = 'banco-v25-motor2';
 const CACHE = `banco-${VERSION}`;
 
 // App shell: rutas relativas para funcionar bajo /Wordtex/ en GitHub Pages.
@@ -29,7 +29,22 @@ const SHELL = [
   './js/render.js',
   './js/prompt-ia.js',
   './js/estadisticas.js',
+  './js/mate-svg.js',
   './old/tikz.js',
+  './old/tikz-texto.js',
+  './old/tikz-metricas.js',
+  './old/tikz-puntas.js',
+  './old/tikz-ejes.js',
+  './old/tikz-extras.js',
+  './old/tikz-libs.js',
+  './old/latex-parse.js',
+  './old/latex-gen.js',
+  './old/macros.js',
+  './old/modelo.js',
+  './old/mathjax.js',
+  './assets/fonts/lmroman10-regular.woff2',
+  './assets/fonts/lmroman10-italic.woff2',
+  './assets/fonts/lmroman10-bold.woff2',
 ];
 
 self.addEventListener('install', (event) => {

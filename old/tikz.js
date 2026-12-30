@@ -11,21 +11,24 @@
 // y ($(a)!t!(b)$) / ($(a)+(b)$); colores de xcolor con mezclas (red!30!blue); grosores, discontinuas,
 // flechas, opacidad, esquinas redondeadas, scale/xscale/yscale/shift/rotate, posiciones «above=of a».
 //
-// Librerías emuladas (no hace falta \usetikzlibrary): arrows.meta (Stealth, Latex, Triangle… con
-// length/width/scale/open), patterns y patterns.meta (tramas reales), shadings (top/bottom/left/right,
-// radial, ball color), decorations (coil, zigzag, snake, bumps, saw, random steps, brace, markings con
-// \arrow y \node), shapes.geometric (regular polygon, isosceles triangle, trapezium, star, semicircle),
-// angles y quotes («pic {angle = A--B--C}», «"$\alpha$"»), 3D (coordenadas (x,y,z), x/y/z como vectores,
-// \tdplotsetmaincoords), \clip real, double, shorten, line cap, sin/cos/parabola, marcas de plot
-// (mark=*, o, x, square*…), nodos girados (rotate, sloped) y un pgfplots básico (\begin{axis} con
-// \addplot de funciones, coordinates y table, ejes box/left/middle, rejilla, títulos y leyenda).
+// Librerías emuladas (no hace falta \usetikzlibrary): arrows.meta, patterns(.meta), shadings, decorations, shapes,
+// angles, quotes, calc, positioning, fit, matrix, intersections, backgrounds, shadows, 3d y tikz-3dplot; un pgfplots
+// básico (tikz-ejes.js), stanli para estructuras y circuitikz elemental (tikz-extras.js). También \newcommand con
+// argumentos, \ifthenelse, \ifnum, let…in, \foreach con evaluate/remember y dentro de caminos.
+//
+// Texto: por defecto se compone como SVG puro con las medidas de Latin Modern (tikz-texto.js) y las fórmulas las dibuja
+// la función `mate`. Si se pasa `medir` (editor antiguo), se usa HTML dentro de <foreignObject>, como antes.
 
 import { parsearInline } from './latex-parse.js?v=2026.11.07-p';
 import { quitarComentarios } from './tikz-libs.js?v=2026.11.07-p';
 import { mateHtml } from './mathjax.js?v=2026.11.07-p';
+import { componer } from './tikz-texto.js?v=2026.12.30-motor2';
+import { leerPuntas, colocarPuntas } from './tikz-puntas.js?v=2026.12.30-motor2';
+import { dibujarEje } from './tikz-ejes.js?v=2026.12.30-motor2';
+import { ESTRUCTURAS, bipolo, dibujarBipolo } from './tikz-extras.js?v=2026.12.30-motor2';
 
 export const PT_CM = 28.4527559;
-const UNIDAD = { pt: 1, cm: PT_CM, mm: PT_CM / 10, in: 72.27, bp: 72.27 / 72, em: 10, ex: 4.3, sp: 1 / 65536 };
+const UNIDAD = { pt: 1, cm: PT_CM, mm: PT_CM / 10, in: 72.27, bp: 72.27 / 72, em: 10, ex: 4.3, sp: 1 / 65536, pc: 12, dd: 1.07, mu: 0.5556 };
 
 // ── Colores ────────────────────────────────────────────────────────────
 
@@ -35,10 +38,21 @@ export const COLORES = {
   brown: [191, 128, 64], lime: [191, 255, 0], olive: [128, 128, 0], orange: [255, 128, 0], pink: [255, 191, 191],
   purple: [191, 0, 64], teal: [0, 128, 128], violet: [128, 0, 128],
 };
+// dvipsnames / svgnames más usados: se aceptan sin cargar la opción de xcolor
+const COLORES_EXTRA = {
+  Red: 'ed1b23', Blue: '2d2f92', Green: '00a64f', Black: '221e1f', Gray: '949698', Orange: 'f58137', Yellow: 'fff200', Purple: '99479b', Brown: '792500', Cyan: '00aeef', Magenta: 'ec008c',
+  ForestGreen: '009b55', NavyBlue: '006eb8', RoyalBlue: '0071bc', MidnightBlue: '006795', SkyBlue: '46c5dd', CornflowerBlue: '41b0e4', Cerulean: '00a2e3', TealBlue: '00aeb3', Turquoise: '00b4ce',
+  OliveGreen: '3c8031', LimeGreen: '8dc73e', SeaGreen: '3fbc9d', PineGreen: '008b72', Emerald: '00a99d', JungleGreen: '00a99a', BrickRed: 'b6321c', Maroon: 'af3235', Mahogany: 'a9341f', OrangeRed: 'ed135a', RedOrange: 'f26035',
+  BurntOrange: 'f7921d', Dandelion: 'fdbc42', Goldenrod: 'ffdf42', Violet: '58429b', Plum: '92268f', Orchid: 'af72b0', Salmon: 'f69289', Peach: 'f7965a', Sepia: '671800', RawSienna: '974006', Tan: 'da9d76', Periwinkle: '7977b8', WildStrawberry: 'ee2967',
+  navy: '000080', maroon: '800000', silver: 'c0c0c0', gold: 'ffd700', steelblue: '4682b4', darkgreen: '006400', darkblue: '00008b', darkred: '8b0000', skyblue: '87ceeb', lightblue: 'add8e6', lightgreen: '90ee90', tomato: 'ff6347', crimson: 'dc143c', chocolate: 'd2691e', indigo: '4b0082', khaki: 'f0e68c', beige: 'f5f5dc', coral: 'ff7f50', turquoise: '40e0d0', salmon: 'fa8072', tan: 'd2b48c', sienna: 'a0522d',
+};
+for (const [k, h] of Object.entries(COLORES_EXTRA)) COLORES[k] ??= [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 function colorRGB(txt, propios) {
   const t = String(txt || '').trim();
   if (!t) return null;
+  const mr = /^\{?\s*rgb\s*(?:,\s*(\d+))?\s*:\s*red\s*,\s*([\d.]+)\s*;\s*green\s*,\s*([\d.]+)\s*;\s*blue\s*,\s*([\d.]+)\s*\}?$/i.exec(t);
+  if (mr) return [mr[2], mr[3], mr[4]].map((v) => Math.min(255, v / (mr[1] || 1) * 255));
   const partes = t.split('!').map((x) => x.trim());
   const base = (n) => propios[n] || COLORES[n] || null;
   let c = base(partes[0]);
@@ -59,62 +73,83 @@ export function colorCss(nombre) { const c = colorRGB(nombre, {}); return c ? he
 // ── Expresiones (pgfmath simplificado) ─────────────────────────────────
 
 const RAD = Math.PI / 180;
+let semillaAzar = 20261230;
+const azar = () => { semillaAzar = (semillaAzar * 16807) % 2147483647; return semillaAzar / 2147483647; };
+const factorial = (n) => { let r = 1; for (let k = 2; k <= Math.min(170, n); k++) r *= k; return r; };
+const mcd = (a, b) => (b ? mcd(b, a % b) : Math.abs(a));
 const FUNCIONES = {
-  sin: (x) => Math.sin(x * RAD), cos: (x) => Math.cos(x * RAD), tan: (x) => Math.tan(x * RAD),
+  sin: (x) => Math.sin(x * RAD), cos: (x) => Math.cos(x * RAD), tan: (x) => Math.tan(x * RAD), cot: (x) => 1 / Math.tan(x * RAD), sec: (x) => 1 / Math.cos(x * RAD), cosec: (x) => 1 / Math.sin(x * RAD),
   asin: (x) => Math.asin(x) / RAD, acos: (x) => Math.acos(x) / RAD, atan: (x) => Math.atan(x) / RAD, atan2: (y, x) => Math.atan2(y, x) / RAD,
-  sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, ln: Math.log, log10: Math.log10, log2: Math.log2, pow: Math.pow,
-  min: Math.min, max: Math.max, floor: Math.floor, ceil: Math.ceil, round: Math.round, int: Math.trunc, mod: (a, b) => a % b,
-  deg: (x) => x / RAD, rad: (x) => x * RAD, veclen: (x, y) => Math.hypot(x, y), sign: Math.sign, frac: (x) => x - Math.floor(x),
+  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, sinr: Math.sin, cosr: Math.cos, tanr: Math.tan,
+  sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, ln: Math.log, log10: Math.log10, log2: Math.log2, log: Math.log, pow: Math.pow,
+  min: Math.min, max: Math.max, floor: Math.floor, ceil: Math.ceil, round: Math.round, int: Math.trunc, mod: (a, b) => a % b, Mod: (a, b) => ((a % b) + b) % b, div: (a, b) => Math.trunc(a / b),
+  deg: (x) => x / RAD, rad: (x) => x * RAD, veclen: (x, y) => Math.hypot(x, y), sign: Math.sign, frac: (x) => x - Math.trunc(x), real: (x) => x, neg: (x) => -x,
+  add: (a, b) => a + b, subtract: (a, b) => a - b, multiply: (a, b) => a * b, divide: (a, b) => a / b, factorial, gcd: mcd,
+  ifthenelse: (c, a, b) => (c ? a : b), equal: (a, b) => +(Math.abs(a - b) < 1e-9), greater: (a, b) => +(a > b), less: (a, b) => +(a < b), notequal: (a, b) => +(Math.abs(a - b) >= 1e-9), notgreater: (a, b) => +(a <= b), notless: (a, b) => +(a >= b),
+  and: (a, b) => +(!!a && !!b), or: (a, b) => +(!!a || !!b), not: (a) => +!a, isodd: (a) => +(Math.abs(Math.trunc(a) % 2) === 1), iseven: (a) => +(Math.trunc(a) % 2 === 0), isprime: (n) => { for (let k = 2; k * k <= n; k++) if (n % k === 0) return 0; return +(n > 1); },
+  rnd: () => azar(), rand: () => 2 * azar() - 1, random: (a, b) => (a == null ? azar() : b == null ? 1 + Math.floor(azar() * a) : a + Math.floor(azar() * (b - a + 1))),
 };
+const CONSTANTES = { pi: Math.PI, e: Math.E, true: 1, false: 0, rnd: null, rand: null, inf: 1e9 };
+// funciones cuyo resultado conserva la unidad de sus argumentos
+const CON_UNIDAD = new Set(['min', 'max', 'abs', 'veclen', 'round', 'ceil', 'floor', 'neg', 'add', 'subtract', 'multiply', 'divide', 'ifthenelse', 'Mod', 'mod', 'scalar']);
 
 /** Evalúa una expresión. Devuelve { v, dim }: si dim es true, v está en pt. */
 export function evaluar(expr) {
-  const s = String(expr).replace(/\\pi\b/g, 'pi').replace(/[{}]/g, ' ');
+  const s = String(expr).replace(/\\pi\b/g, 'pi').replace(/(\d)\s*\\(?:text|line|column|paper)width/g, '$1*345pt').replace(/\\(?:text|line|column|paper)width/g, '345pt').replace(/\\(?:text|paper)height/g, '550pt').replace(/\\pgflinewidth/g, '0.4pt').replace(/\\(?:cdot|times)/g, '*').replace(/[{}$]/g, ' ');
   let i = 0;
   const esp = () => { while (i < s.length && /\s/.test(s[i])) i++; };
   const fallo = () => { throw new Error(`No se puede calcular «${expr}»`); };
   function primario() {
     esp();
     const c = s[i];
-    if (c === '(') { i++; const r = suma(); esp(); if (s[i] !== ')') fallo(); i++; return r; }
+    if (c === '(') { i++; const r = cond(); esp(); if (s[i] !== ')') fallo(); i++; return r; }
     const mn = /^(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i.exec(s.slice(i));
     if (mn) {
-      i += mn[0].length; esp();
-      const mu = /^(cm|mm|pt|in|bp|em|ex|sp)(?![a-zA-Z])/.exec(s.slice(i));
+      i += mn[0].length; const j = i; esp();
+      const mu = /^(cm|mm|pt|in|bp|em|ex|sp|pc)(?![a-zA-Z])/.exec(s.slice(i));
       if (mu) { i += mu[0].length; return { v: parseFloat(mn[0]) * UNIDAD[mu[1]], dim: true }; }
+      i = j;
       return { v: parseFloat(mn[0]), dim: false };
     }
-    const mi = /^[a-zA-Z]\w*/.exec(s.slice(i));
+    const mi = /^[a-zA-Z][a-zA-Z0-9]*/.exec(s.slice(i));
     if (mi) {
       i += mi[0].length;
       const n = mi[0];
-      if (n === 'pi') return { v: Math.PI, dim: false };
-      if (n === 'e') return { v: Math.E, dim: false };
-      if (n === 'true') return { v: 1, dim: false };
-      if (n === 'false') return { v: 0, dim: false };
-      const f = FUNCIONES[n];
-      if (!f) fallo();
-      esp(); if (s[i] !== '(') fallo(); i++;
-      const args = [];
       esp();
-      if (s[i] !== ')') { for (;;) { args.push(suma().v); esp(); if (s[i] === ',') { i++; continue; } break; } }
+      if (s[i] !== '(') {
+        if (n === 'rnd' || n === 'rand') return { v: FUNCIONES[n](), dim: false };
+        if (n in CONSTANTES) return { v: CONSTANTES[n], dim: false };
+        if (n === 'scalar') fallo();
+        // «sin 30», «sqrt 2»: función con un argumento sin paréntesis
+        const f1 = FUNCIONES[n]; if (!f1 || i >= s.length) fallo();
+        const a = unario(); return { v: f1(a.v), dim: CON_UNIDAD.has(n) && a.dim };
+      }
+      const f = n === 'scalar' ? (x) => x : FUNCIONES[n];
+      if (!f) fallo();
+      i++;
+      const args = []; let dim = false;
+      esp();
+      if (s[i] !== ')') { for (;;) { const a = cond(); args.push(a.v); dim ||= a.dim; esp(); if (s[i] === ',') { i++; continue; } break; } }
       esp(); if (s[i] !== ')') fallo(); i++;
-      return { v: f(...args), dim: false };
+      return { v: f(...args), dim: dim && n !== 'scalar' && CON_UNIDAD.has(n) };
     }
     fallo();
   }
   function postfijo() {
-    const r = primario();
-    esp();
-    if (s[i] === 'r' && !/[a-zA-Z]/.test(s[i + 1] || '')) { i++; return { v: r.v / RAD, dim: r.dim }; } // 2r = radianes
-    return r;
+    let r = primario();
+    for (;;) {
+      esp();
+      if (s[i] === 'r' && !/[a-zA-Z]/.test(s[i + 1] || '')) { i++; r = { v: r.v / RAD, dim: r.dim }; continue; } // 2r = radianes
+      if (s[i] === '!' && s[i + 1] !== '=') { i++; r = { v: factorial(r.v), dim: false }; continue; }
+      return r;
+    }
   }
   function potencia() {
     const b = postfijo(); esp();
     if (s[i] === '^') { i++; const e = unario(); return { v: Math.pow(b.v, e.v), dim: b.dim }; }
     return b;
   }
-  function unario() { esp(); if (s[i] === '-') { i++; const r = unario(); return { v: -r.v, dim: r.dim }; } if (s[i] === '+') { i++; return unario(); } return potencia(); }
+  function unario() { esp(); if (s[i] === '-') { i++; const r = unario(); return { v: -r.v, dim: r.dim }; } if (s[i] === '+') { i++; return unario(); } if (s[i] === '!') { i++; const r = unario(); return { v: +!r.v, dim: false }; } return potencia(); }
   function producto() {
     let a = unario();
     for (;;) {
@@ -136,13 +171,40 @@ export function evaluar(expr) {
       } else return a;
     }
   }
-  const r = suma(); esp();
+  function comparacion() {
+    let a = suma();
+    for (;;) {
+      esp();
+      const m = /^(==|!=|<=|>=|<|>)/.exec(s.slice(i));
+      if (!m) return a;
+      i += m[0].length; const b = suma();
+      const r = { '==': Math.abs(a.v - b.v) < 1e-9, '!=': Math.abs(a.v - b.v) >= 1e-9, '<': a.v < b.v, '>': a.v > b.v, '<=': a.v <= b.v + 1e-12, '>=': a.v >= b.v - 1e-12 }[m[1]];
+      a = { v: +r, dim: false };
+    }
+  }
+  function logica() {
+    let a = comparacion();
+    for (;;) {
+      esp();
+      if (s.startsWith('&&', i)) { i += 2; const b = comparacion(); a = { v: +(!!a.v && !!b.v), dim: false }; }
+      else if (s.startsWith('||', i)) { i += 2; const b = comparacion(); a = { v: +(!!a.v || !!b.v), dim: false }; }
+      else return a;
+    }
+  }
+  function cond() {
+    const c = logica(); esp();
+    if (s[i] !== '?') return c;
+    i++; const a = cond(); esp(); if (s[i] !== ':') fallo(); i++; const b = cond();
+    return c.v ? a : b;
+  }
+  const r = cond(); esp();
   if (i < s.length || !Number.isFinite(r.v)) fallo();
   return r;
 }
 /** Longitud en pt (sin unidad: `def` es la unidad por defecto, en pt). */
 function longitud(expr, def = PT_CM) { const r = evaluar(expr); return r.dim ? r.v : r.v * def; }
 const numero = (expr) => evaluar(expr).v;
+const cifra = (v) => String(+(+v).toFixed(5));
 
 // ── Lectura de texto ───────────────────────────────────────────────────
 
@@ -160,6 +222,8 @@ function cerrarCon(s, i, abre, cierra) {
 const grupoEn = (s, i) => { if (s[i] !== '{') return null; const f = cerrarCon(s, i, '{', '}'); return f < 0 ? null : { txt: s.slice(i + 1, f - 1), fin: f }; };
 const opcEn = (s, i) => { if (s[i] !== '[') return null; const f = cerrarCon(s, i, '[', ']'); return f < 0 ? null : { txt: s.slice(i + 1, f - 1), fin: f }; };
 const parEn = (s, i) => { if (s[i] !== '(') return null; const f = cerrarCon(s, i, '(', ')'); return f < 0 ? null : { txt: s.slice(i + 1, f - 1), fin: f }; };
+/** Quita las llaves exteriores solo si envuelven todo el texto: «{a}» sí, «{a},{b}» no. */
+const sinLlaves = (t) => { if (t[0] !== '{') return t; const g = grupoEn(t, 0); return g && g.fin === t.length ? g.txt : t; };
 const saltar = (s, i) => { while (i < s.length && /\s/.test(s[i])) i++; return i; };
 
 /** Divide por comas de nivel superior (fuera de llaves, corchetes y paréntesis). */
@@ -241,8 +305,10 @@ const aplicarV = (m, p) => ({ x: m[0] * p.x + m[2] * p.y, y: m[1] * p.x + m[3] *
 
 const GROSORES = { 'ultra thin': 0.1, 'very thin': 0.2, thin: 0.4, semithick: 0.6, thick: 0.8, 'very thick': 1.2, 'ultra thick': 1.6 };
 const DISCONTINUA = {
+  // 0 = un punto del grosor de la línea
   solid: null, dashed: [3, 3], 'densely dashed': [3, 2], 'loosely dashed': [3, 6], dotted: [0, 2], 'densely dotted': [0, 1], 'loosely dotted': [0, 4],
-  'dash dot': [3, 2, 0, 2], 'dash dot dot': [3, 2, 0, 2, 0, 2], 'densely dash dot': [3, 1, 0, 1], 'loosely dash dot': [3, 4, 0, 4],
+  'dash dot': [3, 2, 0, 2], 'dash dot dot': [3, 2, 0, 2, 0, 2], 'densely dash dot': [3, 1, 0, 1], 'loosely dash dot': [3, 4, 0, 4], 'densely dash dot dot': [3, 1, 0, 1, 0, 1], 'loosely dash dot dot': [3, 4, 0, 4, 0, 4],
+  dashdotted: [3, 2, 0, 2], 'densely dashdotted': [3, 1, 0, 1], 'loosely dashdotted': [3, 4, 0, 4], dashdotdotted: [3, 2, 0, 2, 0, 2],
 };
 const FUENTES = { '\\tiny': 5, '\\scriptsize': 7, '\\footnotesize': 8, '\\small': 9, '\\normalsize': 10, '\\large': 12, '\\Large': 14.4, '\\LARGE': 17.28, '\\huge': 20.74, '\\Huge': 24.88 };
 const ANCLAS = {
@@ -253,15 +319,16 @@ const ANCLAS = {
 const OPUESTA = { above: 'south', below: 'north', left: 'east', right: 'west', 'above left': 'south east', 'above right': 'south west', 'below left': 'north east', 'below right': 'north west' };
 const DIRECCION = { above: [0, 1], below: [0, -1], left: [-1, 0], right: [1, 0], 'above left': [-1, 1], 'above right': [1, 1], 'below left': [-1, -1], 'below right': [1, -1] };
 // Opciones que no cambian la vista previa de forma apreciable: se aceptan en silencio.
-const SILENCIO = /^(smooth|sharp corners|sloped|auto|swap|'|on grid|line cap|line join|miter limit|>|baseline|remember picture|overlay|every |transform shape|execute at|trim|use as bounding box|name|outer sep|outer xsep|outer ysep|anchor|samples|domain|variable|mark|mark size|only marks|tension|looseness|level|edge from parent|growth parent anchor|parent anchor|child anchor|inner xsep|inner ysep|text depth|text height|node distance|label distance|pin distance|thin|semithick|thick|text centered|text ragged|text badly centered|align|tight|bend|in|out|relative|nodes|minimum|on layer|draw opacity|fill opacity|text opacity|opacity|font|level distance|sibling distance|grow|x|y|z|xstep|ystep|step|radius|x radius|y radius|start angle|end angle|delta angle|help lines|>=)/;
+const SILENCIO = /^(auto|baseline|remember picture|overlay|every |execute at|trim|text ragged|text badly centered|text justified|tight|relative|on layer|mark options|mark repeat|mark phase|edge from parent|growth parent anchor|parent anchor|child anchor|label distance|pin distance|line join|miter limit|name|alias|samples at|bend angle|shape aspect|shape border uses incircle|cylinder uses custom fill|cylinder end fill|cylinder body fill|transparency group|blend mode|rounded rectangle|cells|ampersand replacement|matrix|sort by|circuit|american|european|start chain|on chain|join|chain default|show background|background|inner frame|tdplot|bipoles|voltage|execute|local bounding box|pics|scale around|cap|text centered|rectangle split|font=|line width|line cap|arrows|tips|to path|every|append|>|<|current|midpoint|distance|out |in |nodes near|mark color|preaction|save path|use path|draw path|pgf|x radius|legend|visible on|only|alt|invisible|visible)/;
 
 function nuevoEstilo() {
   return {
-    color: [0, 0, 0], dibujar: null, rellenar: null, texto: null, lw: 0.4, dash: null, flechaI: null, flechaF: null, tipoFlecha: 'to',
-    opac: 1, opacDib: 1, opacRel: 1, opacTxt: 1, redondeo: 0, forma: 'rectangle', dibujaNodo: false, rellenaNodo: null, innerSep: 3.333,
-    minW: 0, minH: 0, anchoTexto: 0, fuente: 10, negrita: false, cursiva: false, mono: false, sans: false, alinear: 'center',
+    color: [0, 0, 0], dibujar: null, rellenar: null, texto: null, lw: 0.4, dash: null, flechaI: null, flechaF: null, tipoFlecha: { t: 'to' },
+    opac: 1, opacDib: 1, opacRel: 1, opacTxt: null, redondeo: 0, forma: 'rectangle', dibujaNodo: false, rellenaNodo: null, innerSep: 3.333, innerY: 3.333, outerSep: null, escala: 1, girarCon: false, auto: null, voltear: false, nombre: null, en: null, fit: null, sombra: null, enRejilla: false,
+    altoTxt: null, profTxt: null, cruza: null, bucle: null, codo: null, nombreCamino: null, anclaPos: null, pines: [], matrizNodos: null, sepFila: 0, sepCol: 0, estNodos: '', delimI: null, delimD: null, mapa: null, relCs: null, contenido: null, tension: 0.55, cerradaPlot: false, puntosEn: null, plotTipo: null, fondo: false,
+    minW: 0, minH: 0, anchoTexto: 0, fuente: 10, negrita: false, cursiva: false, mono: false, sans: false, alinear: null,
     ancla: null, desplazar: null, de: null, distancia: PT_CM, pos: null, etiquetas: [], nodeDistance: [PT_CM, PT_CM], deDeprecado: null,
-    paso: [PT_CM, PT_CM], dominio: [-5, 5], muestras: 25, variable: '\\x', liso: false, outA: null, inA: null, curvar: 0, holgura: 1,
+    paso: [{ v: 1, dim: false }, { v: 1, dim: false }], dominio: [-5, 5], muestras: 25, variable: '\\x', liso: false, outA: null, inA: null, curvar: 0, holgura: 1,
     nivel: PT_CM * 1.5 / 1, hermanos: PT_CM * 1.5, crecer: 'down', niveles: {}, radio: null, radioX: null, radioY: null,
     anguloIni: null, anguloFin: null, anguloDelta: null, matriz: ID,
     // transformaciones: mLienzo (scale, rotate, shift) ∘ vectores de los ejes x, y; z va aparte
@@ -278,45 +345,6 @@ function rehacerMatriz(est) {
   est.matriz = mult(est.mLienzo, [est.ex.x, est.ex.y, est.ey.x, est.ey.y, 0, 0]);
 }
 function transformarLienzo(est, t) { est.mLienzo = mult(est.mLienzo, t); rehacerMatriz(est); }
-
-/**
- * Interpreta una punta de flecha: «>», «stealth», «{Latex[length=3mm]}», «Triangle[open]», «|»…
- * Devuelve { t, largo, ancho, esc, abierta } o null.
- */
-function tipoPunta(t, porDefecto) {
-  const crudo = t.replace(/^\{|\}$/g, '').trim();
-  if (!crudo) return null;
-  const mo = /\[([^\]]*)\]/.exec(crudo);
-  const s = crudo.replace(/\[[^\]]*\]/, '').replace(/[{}]/g, '').trim();
-  const base = (tipo) => ({ ...(typeof porDefecto === 'object' && porDefecto ? porDefecto : {}), t: tipo });
-  let r;
-  if (!s || s === '>' || s === '>>' || s === '<' || s === '<<') r = base(typeof porDefecto === 'object' && porDefecto ? porDefecto.t : (porDefecto || 'to'));
-  else if (s === '|') r = { t: 'barra' };
-  else if (/^(stealth|Stealth|Straight Barb)/.test(s)) r = { t: 'stealth' };
-  else if (/^Kite/.test(s)) r = { t: 'kite' };
-  else if (/^(Triangle|triangle)/.test(s)) r = { t: 'triangulo' };
-  else if (/^(latex|Latex)/.test(s)) r = { t: 'latex' };
-  else if (/^(to|To|Classical TikZ Rightarrow|Computer Modern Rightarrow|cm to|Arc Barb|Hooks|Implies|Rays)/.test(s)) r = { t: 'to' };
-  else if (/^(Circle|o|\*)$/.test(s)) r = { t: 'circulo' };
-  else if (/^(Square)$/.test(s)) r = { t: 'cuadrado' };
-  else if (/^(Bar|Bracket|\]|\[)$/.test(s)) r = { t: 'barra' };
-  else r = base(typeof porDefecto === 'object' && porDefecto ? porDefecto.t : 'to');
-  if (s.startsWith('<') && r) r.invertida = true;
-  if (mo) {
-    for (const o of mo[1].split(',').map((x) => x.trim()).filter(Boolean)) {
-      const kv = /^([^=]+?)\s*=\s*(.+)$/.exec(o);
-      try {
-        if (!kv) { if (o === 'open') r.abierta = true; else if (o === 'round') r.redonda = true; continue; }
-        const k = kv[1].trim(), v = kv[2].trim();
-        if (k === 'length') r.largo = longitud(v.split(/\s+/)[0], 1);
-        else if (k === 'width') r.ancho = longitud(v.split(/\s+/)[0], 1);
-        else if (k === 'scale') r.esc = numero(v);
-        else if (k === 'fill' && v === 'none') r.abierta = true;
-      } catch { /* opción de punta no entendida: se ignora */ }
-    }
-  }
-  return r;
-}
 
 // ── patterns / patterns.meta ──────────────────────────────────────────
 
@@ -340,7 +368,8 @@ function leerPatron(v) {
 
 // ── decorations ───────────────────────────────────────────────────────
 
-const DECORACIONES = ['coil', 'zigzag', 'snake', 'bumps', 'saw', 'random steps', 'brace', 'markings', 'border', 'waves', 'straight zigzag', 'lineto', 'curveto', 'expanding waves', 'ticks'];
+const DECORACIONES = ['coil', 'zigzag', 'snake', 'bumps', 'saw', 'random steps', 'brace', 'markings', 'border', 'waves', 'straight zigzag', 'lineto', 'curveto', 'expanding waves', 'ticks', 'crosses', 'triangles', 'shape backgrounds', 'text along path', 'moveto'];
+const DECOR_PATH = new Set(['coil', 'zigzag', 'snake', 'bumps', 'saw', 'random steps', 'waves', 'border', 'ticks', 'crosses', 'expanding waves']);
 /** «coil, amplitude=4pt, segment length=6pt» → { nombre, a, seg, aspecto, pre, post, espejo, elevar, marcas } */
 function leerDecoracion(v, previa) {
   const d = previa ? { ...previa, marcas: [...(previa.marcas || [])] } : { nombre: null, marcas: [] };
@@ -351,11 +380,14 @@ function leerDecoracion(v, previa) {
     for (let r = 0; r < 4; r++) tapado = tapado.replace(/\{[^{}]*\}|\[[^[\]]*\]/g, (x) => '_'.repeat(x.length));
     const ig = tapado.indexOf('=');
     if (ig < 0) continue;
-    const k = o.slice(0, ig).trim(), val = o.slice(ig + 1).trim().replace(/^\{([\s\S]*)\}$/, '$1');
+    const k = o.slice(0, ig).trim(), val = sinLlaves(o.slice(ig + 1).trim());
     try {
       if (k === 'amplitude') d.a = longitud(val, 1);
       else if (k === 'segment length') d.seg = longitud(val, 1);
       else if (k === 'aspect') d.aspecto = numero(val);
+      else if (k === 'angle') d.angulo = numero(val);
+      else if (k === 'text') d.texto = val;
+      else if (k === 'name') { if (DECORACIONES.includes(val)) d.nombre = val; }
       else if (k === 'pre length') d.pre = longitud(val, 1);
       else if (k === 'post length') d.post = longitud(val, 1);
       else if (k === 'raise') d.elevar = longitud(val, 1);
@@ -379,7 +411,7 @@ function leerMarca(v) {
 }
 
 /** Aplana caminos (M L C Z) en polilíneas: [{ pts, cerrado }]. */
-function aplanar(segs) {
+function aplanar(segs, N = 16) {
   const out = [];
   let act = null;
   for (const s of segs) {
@@ -388,8 +420,8 @@ function aplanar(segs) {
     const p0 = act.pts[act.pts.length - 1];
     if (s[0] === 'L') act.pts.push(s[1]);
     else if (s[0] === 'C') {
-      for (let k = 1; k <= 16; k++) {
-        const t = k / 16, u = 1 - t;
+      for (let k = 1; k <= N; k++) {
+        const t = k / N, u = 1 - t;
         act.pts.push({ x: u ** 3 * p0.x + 3 * u * u * t * s[1].x + 3 * u * t * t * s[2].x + t ** 3 * s[3].x, y: u ** 3 * p0.y + 3 * u * u * t * s[1].y + 3 * u * t * t * s[2].y + t ** 3 * s[3].y });
       }
     } else if (s[0] === 'Z') { act.pts.push(act.pts[0]); act.cerrado = true; act = null; }
@@ -429,11 +461,19 @@ function decorarPolilinea(pts, d) {
   if (Lc > 1e-6) {
     const nombre = d.nombre;
     if (nombre === 'coil') {
-      const n = Math.max(1, Math.round(Lc / seg)), sg = Lc / n, asp = d.aspecto ?? 0.5;
-      const pasos = n * 28;
-      for (let k = 1; k <= pasos; k++) {
-        const f = k / pasos * n * 2 * Math.PI;
-        out.push(P(s0 + sg * f / (2 * Math.PI) + asp * a * (1 - Math.cos(f)), a * Math.sin(f)));
+      // misma construcción que pgf: vueltas de Bézier y media vuelta final
+      const asp = d.aspecto ?? 0.5, media = 2 * asp * a;
+      const n = Math.max(1, Math.round((Lc - media) / seg - 0.5)), sg = Math.max(0.1, (Lc - media) / (n + 0.5));
+      const O = (u, v, k, base) => P(base + u * asp * a + k / 12 * sg, v * a);
+      const C = [[0, 0.555, 1], [0.445, 1, 2], [1, 1, 3], [1.555, 1, 4], [2, 0.555, 5], [2, 0, 6], [2, -0.555, 7], [1.555, -1, 8], [1, -1, 9], [0.445, -1, 10], [0, -0.555, 11], [0, 0, 12]];
+      let p0 = P(s0, 0);
+      for (let k = 0; k <= n; k++) {
+        const base = s0 + k * sg;
+        for (let q = 0; q < (k === n ? 6 : 12); q += 3) {
+          const [c1, c2, p1] = [0, 1, 2].map((z) => O(...C[q + z], base));
+          for (let t = 1; t <= 8; t++) { const w = t / 8, u = 1 - w; out.push({ x: u ** 3 * p0.x + 3 * u * u * w * c1.x + 3 * u * w * w * c2.x + w ** 3 * p1.x, y: u ** 3 * p0.y + 3 * u * u * w * c1.y + 3 * u * w * w * c2.y + w ** 3 * p1.y }); }
+          p0 = p1;
+        }
       }
     } else if (nombre === 'zigzag' || nombre === 'saw' || nombre === 'random steps' || nombre === 'bumps' || nombre === 'snake' || nombre === 'waves') {
       const n = Math.max(1, Math.round(Lc / seg)), sg = Lc / n;
@@ -446,11 +486,12 @@ function decorarPolilinea(pts, d) {
         const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647 * 2 - 1; };
         for (let k = 1; k < n; k++) out.push(P(s0 + sg * k + azar() * a, azar() * a));
       } else {
-        const muestras = n * 16;
+        const nb = nombre === 'bumps' ? Math.max(1, Math.round(Lc / (seg / 2))) : n, sb = Lc / nb; // «bumps»: dos por segmento
+        const muestras = nb * 16;
         for (let k = 1; k < muestras; k++) {
-          const t = k / muestras * n;
-          const off = nombre === 'bumps' ? a * Math.abs(Math.sin(Math.PI * t)) : a * Math.sin(2 * Math.PI * t);
-          out.push(P(s0 + sg * t, off));
+          if (nombre === 'bumps') { const z = k % 16, f = Math.PI * z / 16; out.push(P(s0 + sb * (Math.floor(k / 16) + (1 - Math.cos(f)) / 2), a * Math.sin(f))); continue; }
+          const t = k / muestras * nb;
+          out.push(P(s0 + sb * t, a * Math.sin(2 * Math.PI * t)));
         }
       }
     }
@@ -459,7 +500,7 @@ function decorarPolilinea(pts, d) {
   if (post > 0) out.push(P(L, 0));
   return out;
 }
-/** Llave «brace» entre el principio y el final del camino. */
+/** Llave «brace» entre el principio y el final del camino (misma curva que pgf). */
 function llave(p0, p1, d) {
   const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
   if (L < 1e-6) return [];
@@ -467,37 +508,107 @@ function llave(p0, p1, d) {
   const sig = d.espejo ? -1 : 1, nx = -uy * sig, ny = ux * sig;
   const el = d.elevar || 0;
   const Q = (u, v) => ({ x: p0.x + ux * u + nx * (v + el), y: p0.y + uy * u + ny * (v + el) });
-  const r = Math.min((d.a ?? 2.5) / 2, L / 4), k = 0.5523 * r, m = L / 2;
-  return [['M', Q(0, 0)], ['C', Q(0, k), Q(r - k, r), Q(r, r)], ['L', Q(m - r, r)], ['C', Q(m - r + k, r), Q(m, 2 * r - k), Q(m, 2 * r)],
-    ['C', Q(m, 2 * r - k), Q(m + r - k, r), Q(m + r, r)], ['L', Q(L - r, r)], ['C', Q(L - r + k, r), Q(L, k), Q(L, 0)]];
+  const a = d.a ?? 2.5, m = (d.aspecto ?? 0.5) * L;
+  const y = 2 * a > m ? 0.5 * m : a, x = 2 * a > L - m ? 0.5 * (L - m) : a;
+  return [['M', Q(0, 0)], ['C', Q(0.15 * y, 0.3 * a), Q(0.5 * y, 0.5 * a), Q(y, 0.5 * a)], ['L', Q(m - y, 0.5 * a)], ['C', Q(m - 0.5 * y, 0.5 * a), Q(m - 0.15 * y, 0.7 * a), Q(m, a)],
+    ['C', Q(m + 0.15 * x, 0.7 * a), Q(m + 0.5 * x, 0.5 * a), Q(m + x, 0.5 * a)], ['L', Q(L - x, 0.5 * a)], ['C', Q(L - 0.5 * x, 0.5 * a), Q(L - 0.15 * x, 0.3 * a), Q(L, 0)]];
 }
-/** Recorta el principio y el final de un camino (shorten < / shorten >). */
-function acortar(segs, ini, fin) {
-  const out = segs.map((s) => s.slice());
-  const mover = (p, hacia, d) => { const L = Math.hypot(hacia.x - p.x, hacia.y - p.y); if (L < 1e-9) return p; const t = Math.min(d / L, 0.95); return { x: p.x + (hacia.x - p.x) * t, y: p.y + (hacia.y - p.y) * t }; };
-  if (ini > 0) {
-    const k = out.findIndex((s) => s[0] !== 'M');
-    if (k > 0 && out[k][0] !== 'Z') {
-      const p0 = out[k - 1][1], sig = out[k][0] === 'C' ? out[k][1] : out[k][1];
-      const np = mover(p0, sig, ini);
-      out[k - 1] = ['M', np];
-      if (out[k][0] === 'C') { const dx = np.x - p0.x, dy = np.y - p0.y; out[k][1] = { x: out[k][1].x + dx, y: out[k][1].y + dy }; }
-    }
-  }
-  if (fin > 0) {
-    const u = out[out.length - 1];
-    if (u && u[0] !== 'Z' && u[0] !== 'M') {
-      const pf = u[u.length - 1];
-      let antes;
-      if (u[0] === 'C') antes = u[2]; else { const prev = out[out.length - 2]; antes = prev ? prev[prev.length - 1] : null; }
-      if (antes) {
-        const np = mover(pf, antes, fin);
-        u[u.length - 1] = np;
-        if (u[0] === 'C') { const dx = np.x - pf.x, dy = np.y - pf.y; u[2] = { x: u[2].x + dx, y: u[2].y + dy }; }
-      }
-    }
+/** Trazos sueltos a lo largo del camino: border (rayado de apoyos), ticks, crosses. */
+function trazosSueltos(pts, d) {
+  const { L, en } = recorrido(pts);
+  const a = d.a ?? 2.5, seg = Math.max(0.5, d.seg ?? 10), sig = d.espejo ? -1 : 1, out = [];
+  const Q = (s, u, v) => { const q = en(s); return { x: q.x + q.ux * u - q.uy * v * sig, y: q.y + q.uy * u + q.ux * v * sig }; };
+  for (let s = d.pre ?? 0, n = 0; s <= L - (d.post ?? 0) + 1e-6 && n < 2000; s += seg, n++) {
+    if (d.nombre === 'border') { const g = (d.angulo ?? 45) * RAD; out.push(['M', Q(s, 0, 0)], ['L', Q(s, a * Math.cos(g), a * Math.sin(g))]); }
+    else if (d.nombre === 'ticks') out.push(['M', Q(s, 0, -a)], ['L', Q(s, 0, a)]);
+    else if (d.nombre === 'crosses') out.push(['M', Q(s, -a, -a)], ['L', Q(s, a, a)], ['M', Q(s, -a, a)], ['L', Q(s, a, -a)]);
+    else if (d.nombre === 'expanding waves') { const g = (d.angulo ?? 45) * RAD, r = s; if (r > 0) { for (let k = 0; k <= 8; k++) { const f = -g + 2 * g * k / 8; out.push([k ? 'L' : 'M', Q(0, r * Math.cos(f), r * Math.sin(f))]); } } }
   }
   return out;
+}
+/** Redondea las esquinas entre tramos rectos (rounded corners). */
+function redondearEsquinas(segs, r) {
+  const out = [];
+  let ini = 0;
+  const sub = (a) => {
+    const Z = a[a.length - 1][0] === 'Z';
+    const pts = a.filter((x) => x[0] !== 'Z').map((x) => ({ s: x, p: x[x.length - 1] }));
+    if (Z && pts.length > 2 && dist(pts[0].p, pts[pts.length - 1].p) < 1e-6 && pts[pts.length - 1].s[0] === 'L') pts.pop();
+    const n = pts.length;
+    if (n < 3) { out.push(...a); return; }
+    const corte = (k) => { // esquina en el punto k: entre el tramo que llega y el que sale
+      const A = pts[(k - 1 + n) % n], B = pts[k], C = pts[(k + 1) % n];
+      if ((!Z && (k === 0 || k === n - 1)) || (k !== 0 && B.s[0] !== 'L') || (k === n - 1 ? false : C.s[0] !== 'L')) return null;
+      const d1 = dist(A.p, B.p), d2 = dist(B.p, C.p);
+      if (d1 < 1e-6 || d2 < 1e-6) return null;
+      const q = Math.min(r, d1 / 2, d2 / 2);
+      const e = lerp(B.p, A.p, q / d1), f = lerp(B.p, C.p, q / d2);
+      return { e, f, c1: lerp(e, B.p, 0.5523), c2: lerp(f, B.p, 0.5523) };
+    };
+    const c0 = Z ? corte(0) : null;
+    out.push(['M', c0 ? c0.f : pts[0].p]);
+    for (let k = 1; k < n; k++) {
+      const c = corte(k);
+      if (!c) { out.push(pts[k].s); continue; }
+      out.push(['L', c.e], ['C', c.c1, c.c2, c.f]);
+    }
+    if (Z) { if (c0) out.push(['L', c0.e], ['C', c0.c1, c0.c2, c0.f]); out.push(['Z']); }
+  };
+  for (let k = 1; k <= segs.length; k++) if (k === segs.length || segs[k][0] === 'M') { sub(segs.slice(ini, k)); ini = k; }
+  return out;
+}
+const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+/** Cortes entre dos caminos, ordenados por su posición en el primero. */
+function cortes(sa, sb) {
+  const A = aplanar(sa, 64), B = aplanar(sb, 64), out = [];
+  let base = 0;
+  for (const u of A) for (let i = 1; i < u.pts.length; i++, base++) {
+    const p = u.pts[i - 1], q = u.pts[i], rx = q.x - p.x, ry = q.y - p.y;
+    const loc = [];
+    for (const v of B) for (let j = 1; j < v.pts.length; j++) {
+      const a = v.pts[j - 1], b = v.pts[j], sx = b.x - a.x, sy = b.y - a.y, den = rx * sy - ry * sx;
+      if (Math.abs(den) < 1e-12) continue;
+      const t = ((a.x - p.x) * sy - (a.y - p.y) * sx) / den, w = ((a.x - p.x) * ry - (a.y - p.y) * rx) / den;
+      if (t >= -1e-7 && t <= 1 + 1e-7 && w >= -1e-7 && w <= 1 + 1e-7) loc.push({ t, x: p.x + rx * t, y: p.y + ry * t });
+    }
+    for (const c of loc.sort((x, y) => x.t - y.t)) if (!out.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 0.05)) out.push({ x: c.x, y: c.y });
+  }
+  return out;
+}
+/** Recorta el principio y el final de un camino (shorten < / shorten >, y hueco de las puntas de flecha). */
+function acortar(segs, ini, fin) {
+  let out = segs.map((s) => s.slice());
+  if (ini > 0) out = recortarFin(invertirCamino(out), ini, true);
+  return fin > 0 ? recortarFin(out, fin) : out;
+}
+function invertirCamino(segs) { // solo el primer tramo abierto; el resto queda igual
+  let n = segs.findIndex((s, i) => i > 0 && s[0] === 'M'); if (n < 0) n = segs.length;
+  const a = segs.slice(0, n); if (a.length < 2 || a[a.length - 1][0] === 'Z') return Object.assign(segs, { resto: null });
+  const out = [['M', a[n - 1][a[n - 1].length - 1]]];
+  for (let k = n - 1; k > 0; k--) { const p0 = a[k - 1][a[k - 1].length - 1]; out.push(a[k][0] === 'C' ? ['C', a[k][2], a[k][1], p0] : ['L', p0]); }
+  out.resto = segs.slice(n); return out;
+}
+function recortarFin(segs, d, volver = false) {
+  const cerrado = volver && segs.resto === null, resto = segs.resto || [];
+  const out = segs.map((s) => s.slice());
+  // un arco se guarda por tramos: si el último es más corto que el recorte, se quita y se sigue en el anterior
+  const extremo = out.length > 1 && out[out.length - 1][0] === 'C' ? out[out.length - 1][3] : null;
+  while (!cerrado && extremo && out.length > 2 && out[out.length - 2][0] === 'C' && dist(out[out.length - 2][3], extremo) < d) out.pop();
+  const u = out[out.length - 1];
+  if (!cerrado && u && u[0] !== 'Z' && u[0] !== 'M' && out.length > 1) {
+    const prev = out[out.length - 2], p0 = prev[prev.length - 1], p = extremo || u[u.length - 1];
+    if (u[0] === 'L') { const L = dist(p0, p); if (L > 1e-9) u[1] = lerp(p, p0, Math.min(d / L, 0.95)); }
+    else {
+      // se busca el parámetro donde la distancia al extremo es d y se parte la curva ahí (De Casteljau)
+      const B = (t) => { const v = 1 - t; return { x: v ** 3 * p0.x + 3 * v * v * t * u[1].x + 3 * v * t * t * u[2].x + t ** 3 * u[3].x, y: v ** 3 * p0.y + 3 * v * v * t * u[1].y + 3 * v * t * t * u[2].y + t ** 3 * u[3].y }; };
+      let a = 1; while (a > 0.05 && dist(B(a), p) < d) a -= 0.02;
+      let b = Math.min(1, a + 0.02); for (let k = 0; k < 12; k++) { const m = (a + b) / 2; if (dist(B(m), p) < d) b = m; else a = m; }
+      const q1 = lerp(p0, u[1], a), m = lerp(u[1], u[2], a), q2 = lerp(q1, m, a);
+      u[1] = q1; u[2] = q2; u[3] = B(a);
+    }
+  }
+  if (!volver || cerrado) return out;
+  const v = invertirCamino(Object.assign(out, {})); return [...v, ...resto];
 }
 /** Segmentos de una marca de plot (mark=*, o, x, +, square, triangle, diamond…). */
 function marcaSegs(tipo, p, r) {
@@ -523,10 +634,10 @@ function marcaSegs(tipo, p, r) {
 
 // ── shapes.geometric ──────────────────────────────────────────────────
 
-const FORMAS_POLI = new Set(['regular polygon', 'isosceles triangle', 'trapezium', 'star', 'semicircle']);
+const FORMAS_POLI = new Set(['regular polygon', 'isosceles triangle', 'trapezium', 'star', 'semicircle', 'kite', 'dart', 'signal', 'single arrow', 'double arrow', 'cloud', 'rounded rectangle', 'chamfered rectangle', 'parallelogram']);
 /** Contorno (relativo al centro) de las formas poligonales, con sus anclas propias. */
 function geometriaForma(est, tw, th) {
-  const s = est.innerSep, w0 = tw + 2 * s, h0 = th + 2 * s;
+  const s = est.innerSep, w0 = tw + 2 * s, h0 = th + 2 * est.innerY;
   const rot = (est.girarBorde || 0) * RAD;
   const R = (p) => ({ x: p.x * Math.cos(rot) - p.y * Math.sin(rot), y: p.x * Math.sin(rot) + p.y * Math.cos(rot) });
   const polar = (a, r) => ({ x: r * Math.cos(a * RAD), y: r * Math.sin(a * RAD) });
@@ -535,7 +646,7 @@ function geometriaForma(est, tw, th) {
   const minimo = Math.max(est.minW || 0, est.minH || 0);
   if (est.forma === 'regular polygon') {
     const n = est.lados || 5;
-    let Rr = (Math.hypot(tw, th) / 2 + s) / Math.cos(Math.PI / n);
+    let Rr = Math.hypot(w0, h0) / 2 / Math.cos(Math.PI / n);
     Rr = Math.max(Rr, minimo / 2);
     const ini = (n % 2 ? 90 : 90 - 180 / n);
     for (let k = 0; k < n; k++) poly.push(polar(ini + 360 * k / n, Rr));
@@ -558,7 +669,7 @@ function geometriaForma(est, tw, th) {
     anclas['bottom left corner'] = poly[0]; anclas['bottom right corner'] = poly[1]; anclas['top right corner'] = poly[2]; anclas['top left corner'] = poly[3];
   } else if (est.forma === 'star') {
     const n = est.puntasEstrella || 5;
-    let ri = Math.hypot(tw, th) / 2 + s, re = ri * (est.razonEstrella || 1.5);
+    let ri = Math.hypot(w0, h0) / 2, re = ri * (est.razonEstrella || 1.5);
     if (est.alturaEstrella) re = ri + est.alturaEstrella;
     if (minimo / 2 > re) { const f = minimo / 2 / re; re *= f; ri *= f; }
     for (let k = 0; k < n; k++) {
@@ -572,6 +683,21 @@ function geometriaForma(est, tw, th) {
     for (let k = 0; k <= 24; k++) poly.push({ x: c.x + Rr * Math.cos(Math.PI * k / 24), y: c.y + Rr * Math.sin(Math.PI * k / 24) });
     anclas.apex = { x: c.x, y: c.y + Rr }; anclas['arc start'] = poly[0]; anclas['arc end'] = poly[24]; anclas['chord center'] = c;
   }
+  else if (est.forma === 'kite') { const a = w0 / 2 + h0 / 2, b = h0 / 2 + w0 / 2; poly = [{ x: 0, y: b }, { x: a, y: 0 }, { x: 0, y: -b * 1.6 }, { x: -a, y: 0 }]; }
+  else if (est.forma === 'dart') { const a = Math.max(w0, h0); poly = [{ x: a, y: 0 }, { x: -a, y: a * 0.7 }, { x: -a * 0.5, y: 0 }, { x: -a, y: -a * 0.7 }]; }
+  else if (/arrow|signal/.test(est.forma)) {
+    const hh = Math.max(h0, (est.minH || 0) / (est.forma === 'signal' ? 1 : 1.8)) / 2, ww = Math.max(w0, (est.minW || 0) - (est.forma === 'signal' ? hh : 2 * hh)) / 2, pt = est.forma === 'signal' ? 1 : 1.8;
+    const der = [{ x: ww, y: -hh }, { x: ww, y: -hh * pt }, { x: ww + hh * pt, y: 0 }, { x: ww, y: hh * pt }, { x: ww, y: hh }];
+    poly = est.forma === 'double arrow' ? [...der, ...der.map((p) => ({ x: -p.x, y: -p.y }))] : [{ x: -ww, y: -hh }, ...der, { x: -ww, y: hh }];
+    anclas.tip = { x: ww + hh * pt, y: 0 }; anclas.tail = { x: -ww, y: 0 };
+  } else if (est.forma === 'cloud') {
+    const n = est.nubes || 10, a = Math.max(w0 * 0.72, (est.minW || 0) / 2), b = Math.max(h0 * 0.8, (est.minH || 0) / 2);
+    for (let k = 0; k < n * 10; k++) { const f = 2 * Math.PI * k / (n * 10), z = 1 + 0.12 * Math.abs(Math.sin(n * f / 2)); poly.push({ x: a * z * Math.cos(f), y: b * z * Math.sin(f) }); }
+  } else if (est.forma === 'rounded rectangle') {
+    const b = Math.max(h0, est.minH || 0) / 2, a = Math.max(w0 / 2, (est.minW || 0) / 2 - b * 0.6);
+    for (let k = 0; k <= 16; k++) poly.push({ x: a + b * 0.6 * Math.cos(Math.PI * (k / 16 - 0.5)), y: b * Math.sin(Math.PI * (k / 16 - 0.5)) });
+    for (let k = 0; k <= 16; k++) poly.push({ x: -a + b * 0.6 * Math.cos(Math.PI * (k / 16 + 0.5)), y: b * Math.sin(Math.PI * (k / 16 + 0.5)) });
+  } else if (est.forma === 'chamfered rectangle') { const a = Math.max(w0, est.minW || 0) / 2, b = Math.max(h0, est.minH || 0) / 2, c = Math.min(a, b) * 0.35; poly = [{ x: a - c, y: b }, { x: a, y: b - c }, { x: a, y: c - b }, { x: a - c, y: -b }, { x: c - a, y: -b }, { x: -a, y: c - b }, { x: -a, y: b - c }, { x: c - a, y: b }]; }
   poly = poly.map(R);
   for (const k of Object.keys(anclas)) anclas[k] = R(anclas[k]);
   const w = 2 * Math.max(...poly.map((p) => Math.abs(p.x))), h = 2 * Math.max(...poly.map((p) => Math.abs(p.y)));
@@ -621,149 +747,267 @@ export function htmlDeTexto(tex) {
 
 /**
  * @param {string} src     contenido de la tikzpicture (sin \begin…\end)
- * @param {object} op      { opc: opciones de la tikzpicture, medir: (html, fuentePt, {negrita, ancho}) → {w,h} en pt }
+ * @param {object} op      { opc: opciones de la tikzpicture,
+ *                           mate: (tex, display) → {w, alto, prof, svg} en em (fórmulas como SVG),
+ *                           medir: (html, fuentePt, {negrita, ancho}) → {w,h} en pt: modo HTML del editor antiguo }
  * @returns {{ elementos: object[], caja: {x0,y0,x1,y1}|null, avisos: string[] }}
  */
-export function interpretarTikz(src, { opc = '', medir = null } = {}) {
+export function interpretarTikz(src, { opc = '', medir = null, mate = null } = {}) {
   const avisos = new Set();
   const aviso = (t) => { if (avisos.size < 30) avisos.add(t); };
   const elementos = [];
   const nodos = new Map();
-  const estilos = new Map();
+  let estilos = new Map([['help lines', 'color=gray, line width=0.2pt'], ['every pin edge', 'help lines']]);
   const propios = {};
-  const macros = new Map();
-  let pasos = 0;
-  const medirTxt = medir || estimar;
+  const macros = new Map(Object.entries(ESTRUCTURAS));
+  const pics = new Map();
+  const caminosNombrados = new Map();
+  const defectoEje = {};
+  let pasos = 0, usaMacros = false;
+
+  /** Texto de un nodo → { w, alto, prof, svg } (o { html, w, alto } en el modo HTML). */
+  function componerTexto(tex, est) {
+    const t = est.matNodo ? `$${tex}$` : tex;
+    if (medir) {
+      const html = htmlDeTexto(t);
+      const m = medir(html, est.fuente, { negrita: est.negrita, ancho: est.anchoTexto || 0, mono: est.mono });
+      return { html, w: est.anchoTexto || m.w, alto: m.h, prof: 0, vacio: !html };
+    }
+    return componer(t, { fuente: est.fuente, negrita: est.negrita, cursiva: est.cursiva, mono: est.mono, sans: est.sans, alinear: est.alinear || (est.anchoTexto ? 'left' : 'center'), ancho: est.anchoTexto || 0, mate, color: (n) => { const c = colorRGB(n, propios); return c ? hex(c) : null; } });
+  }
+
+  // ── macros: \def, \newcommand (con argumentos) y las de tikz-extras.js ──
+  const sustituir = (txt) => {
+    if (!txt.includes('\\')) return txt;
+    let t = txt, pas = 0;
+    for (let i = 0; i < t.length;) {
+      if (t[i] !== '\\') { i++; continue; }
+      const m = /^\\([a-zA-Z]+)/.exec(t.slice(i, i + 60));
+      if (!m) { i += 2; continue; }
+      const k = m[1];
+      if (k === 'pgfmathprintnumber') {
+        let j = saltar(t, i + m[0].length); const o = opcEn(t, j); if (o) j = o.fin;
+        const g = grupoEn(t, j); if (!g) { i += m[0].length; continue; }
+        const pr = o && /precision\s*=\s*(\d+)/.exec(o.txt);
+        let r = g.txt; try { r = String(+numero(sustituir(g.txt)).toFixed(pr ? +pr[1] : 2)); } catch { /* se deja el texto */ }
+        t = t.slice(0, i) + r + t.slice(g.fin); i += r.length; continue;
+      }
+      const mac = macros.get(k);
+      if (mac == null || typeof mac === 'function') { i += m[0].length; continue; }
+      if (++pas > 20000 || t.length > 2e6) throw new Error(`La orden \\${k} se llama a sí misma`);
+      const e = expandirMacro(t, i + m[0].length, mac);
+      t = t.slice(0, i) + e.txt + t.slice(e.fin);
+    }
+    return t;
+  };
+  /** Lee los argumentos de una macro a partir de j y devuelve su cuerpo ya sustituido. */
+  function leerArgs(t, j, n, defs) {
+    const args = [];
+    for (let a = 0; a < n; a++) {
+      const j0 = j; j = saltar(t, j);
+      if (defs && defs[a] !== undefined) { const o = opcEn(t, j); if (o) { args.push(o.txt); j = o.fin; } else { args.push(defs[a]); j = j0; } continue; }
+      const g = grupoEn(t, j);
+      if (g) { args.push(g.txt); j = g.fin; } else { const x = /^(\\[a-zA-Z]+|[\s\S])/.exec(t.slice(j)); if (!x) break; args.push(x[0]); j += x[0].length; }
+    }
+    return { args, fin: j };
+  }
+  function expandirMacro(t, j, mac) {
+    if (typeof mac === 'string') return { txt: mac, fin: j };
+    const { args, fin } = leerArgs(t, j, mac.n, mac.def == null ? null : [mac.def]);
+    return { txt: mac.cuerpo.replace(/#(\d)/g, (_, d) => args[d - 1] ?? ''), fin };
+  }
 
   // ── opciones ──
   function aplicarOpciones(est, txt, ctx = 'camino', prof = 0) {
-    if (!txt || prof > 8) return est;
+    if (!txt || prof > 12) return est;
+    if (txt.includes('\\')) txt = sustituir(txt);
     for (const o of dividirComas(txt)) {
       // librería quotes: "texto" opciones
-      const q = /^"((?:[^"\\]|\\.)*)"\s*('?)\s*([\s\S]*)$/.exec(o);
-      if (q) { est.citas = [...(est.citas || []), { texto: q[1], swap: !!q[2], opc: q[3].replace(/^\{([\s\S]*)\}$/, '$1').trim() }]; continue; }
+      const q = /^"((?:[^"\\]|\\.|\\[a-zA-Z])*)"\s*('?)\s*([\s\S]*)$/.exec(o);
+      if (q) { est.citas = [...(est.citas || []), { texto: sinLlaves(q[1]), swap: !!q[2], opc: sinLlaves(q[3]).trim() }]; continue; }
       // el «=» que separa clave y valor es el primero fuera de llaves y corchetes («-{Stealth[length=3mm]}» no tiene)
-      let tapado = o;
-      for (let r = 0; r < 4; r++) tapado = tapado.replace(/\{[^{}]*\}|\[[^[\]]*\]/g, (x) => '_'.repeat(x.length));
-      const ig = tapado.indexOf('=');
+      const ig = igualEn(o);
       const m = ig > 0 ? [o, o.slice(0, ig), o.slice(ig + 1)] : null;
-      const k = (m ? m[1] : o).trim(), v = m ? m[2].trim().replace(/^\{([\s\S]*)\}$/, '$1') : null;
+      let k = (m ? m[1] : o).trim(), v = m ? m[2].trim() : null;
+      if (v != null && v[0] === '{') { const g = grupoEn(v, 0); if (g && g.fin === v.length) v = g.txt.trim(); }
+      k = k.replace(/^\/tikz\//, '').replace(/\s+/g, ' ');
       try { opcion(est, k, v, o, ctx, prof); } catch (e) { aviso(`Opción no entendida: «${o}»`); }
     }
     return est;
   }
+  function igualEn(o) {
+    let d = 0;
+    for (let i = 0; i < o.length; i++) { const c = o[i]; if (c === '\\') { i++; continue; } if ('{[('.includes(c)) d++; else if ('}])'.includes(c)) d--; else if (c === '=' && d === 0) return i; }
+    return -1;
+  }
+  const colorDe = (v) => colorRGB(v, propios);
+  const medida = (v) => { const r = evaluar(v); return { v: r.v, dim: r.dim }; };
+  const puntaDe = (t, tipo, inicio) => leerPuntas(t, tipo, { inicio, longitud: (x) => longitud(x, 1), numero, color: colorDe });
   function opcion(est, k, v, crudo, ctx, prof) {
-    if (/\/\.(style|append style)$/.test(k)) {
-      const nombre = k.replace(/\/\.(style|append style)$/, '').trim();
-      if (/^level \d+$/.test(nombre)) { est.niveles = { ...est.niveles, [nombre.slice(6)]: v || '' }; return; }
-      estilos.set(nombre, (/append/.test(k) && estilos.get(nombre) ? estilos.get(nombre) + ',' : '') + (v || ''));
+    const ms = /^(.*?)\/\.(style|append style|prefix style|style args|style 2 args|style n args|default|initial|code|pic|estore in|store in|cd|unknown)$/.exec(k);
+    if (ms) {
+      const nombre = ms[1].trim(), tipo = ms[2];
+      if (tipo === 'pic') { pics.set(nombre, v || ''); return; }
+      if (/^level \d+$/.test(nombre)) { est.niveles = { ...est.niveles, [nombre.slice(6)]: (tipo === 'append style' ? (est.niveles[nombre.slice(6)] || '') + ',' : '') + (v || '') }; return; }
+      const previo = estilos.get(nombre);
+      if (tipo === 'default') { estilos.set(nombre, { ...(typeof previo === 'object' ? previo : { cuerpo: previo || '' }), def: v }); return; }
+      if (tipo === 'code') { aviso(`«${nombre}/.code» no se interpreta`); estilos.set(nombre, ''); return; }
+      if (!/style/.test(tipo)) return;
+      const texto = typeof previo === 'object' ? previo.cuerpo : previo;
+      let cuerpo = v || '', n = 1;
+      if (tipo === 'style n args') { const g = grupoEn(cuerpo[0] === '{' ? cuerpo : `{${cuerpo}`, 0); if (g) { n = parseInt(g.txt, 10) || 1; const g2 = grupoEn(cuerpo, saltar(cuerpo, g.fin)); cuerpo = g2 ? g2.txt : cuerpo.slice(g.fin); } }
+      if (tipo === 'style 2 args') n = 2;
+      if (tipo === 'append style' && texto) cuerpo = texto + ',' + cuerpo;
+      if (tipo === 'prefix style' && texto) cuerpo = cuerpo + ',' + texto;
+      estilos.set(nombre, /#\d/.test(cuerpo) ? { cuerpo, n, def: previo && previo.def } : cuerpo);
       return;
     }
-    if (v == null && estilos.has(k)) { aplicarOpciones(est, estilos.get(k), ctx, prof + 1); return; }
-    if (v == null && /-/.test(k) && !/=/.test(k.replace(/\{[^{}]*\}|\[[^[\]]*\]/g, '')) && /[<>|{}\]\[]|stealth|latex|to\b|triangle|kite|circle|square|bar\b|bracket|hooks|rays|implies/i.test(k) && !/ /.test(k.replace(/\{[^}]*\}/g, ''))) {
+    if (estilos.has(k) && !/^every /.test(k)) {
+      const e = estilos.get(k);
+      if (typeof e === 'string') { aplicarOpciones(est, e, ctx, prof + 1); return; }
+      const val = v ?? e.def ?? '';
+      let args = [val];
+      if (e.n > 1) { args = []; let i = 0; const t = crudo.slice(igualEn(crudo) + 1).trim(); while (args.length < e.n && i < t.length) { i = saltar(t, i); const g = grupoEn(t, i); if (!g) break; args.push(g.txt); i = g.fin; } }
+      aplicarOpciones(est, e.cuerpo.replace(/#(\d)/g, (_, d) => args[d - 1] ?? ''), ctx, prof + 1); return;
+    }
+    if (v == null && /-/.test(k) && !GROSORES[k] && !(k in DISCONTINUA)) {
       // especificación de flechas: «->», «<->», «-{Stealth}», «|-|»…
-      const idx = k.replace(/\{[^}]*\}/g, (x) => '_'.repeat(x.length)).indexOf('-');
-      const a = k.slice(0, idx), b = k.slice(idx + 1);
-      est.flechaI = tipoPunta(a, est.tipoFlecha); est.flechaF = tipoPunta(b, est.tipoFlecha);
-      return;
+      let d = 0, idx = -1;
+      for (let i = 0; i < k.length; i++) { if ('{['.includes(k[i])) d++; else if ('}]'.includes(k[i])) d--; else if (k[i] === '-' && d === 0) { idx = i; break; } }
+      const a = k.slice(0, idx).trim(), b = k.slice(idx + 1).trim();
+      const RE = /^$|^[<>|*[\]().\s{]|^(stealth|latex|to|triangle|kite|circle|square|bar|bracket|hooks|rays|implies|straight barb|arc barb|tee barb|diamond|turned|rectangle|ellipse|open|angle|butt cap|round cap|o|left|right|computer)\b/i;
+      if (idx >= 0 && RE.test(a) && RE.test(b)) { est.flechaI = puntaDe(a, est.tipoFlecha, true); est.flechaF = puntaDe(b, est.tipoFlecha, false); return; }
     }
-    if (k === '>' && v) { est.tipoFlecha = tipoPunta(v, 'to') || 'to'; return; }
+    if (k === '>' && v) { est.tipoFlecha = punta(puntaDe(v, { t: 'to' }, false), { tipoFlecha: { t: 'to' } }) || { t: 'to' }; return; }
+    if (k === 'arrows' && v) { opcion(est, v, null, v, ctx, prof); return; }
     if (v == null && GROSORES[k] != null) { est.lw = GROSORES[k]; return; }
     if (v == null && k in DISCONTINUA) { est.dash = DISCONTINUA[k]; return; }
     if (v == null && OPUESTA[k]) { est.ancla = OPUESTA[k]; est.desplazar = null; est.de = null; return; }
+    if (v == null && k === 'centered') { est.ancla = 'center'; return; }
     if (OPUESTA[k] && v != null) {
       const mo = /^(?:([^]*?)\s+)?of\s+(.+)$/.exec(v);
-      if (mo) { est.de = { dir: k, nodo: mo[2].trim(), dist: mo[1] ? mo[1].split(/\s+and\s+/).map((x) => longitud(x)) : null }; est.ancla = OPUESTA[k]; }
-      else { est.ancla = OPUESTA[k]; est.desplazar = { dir: k, d: longitud(v) }; }
+      if (mo) { est.de = { dir: k, nodo: mo[2].trim().replace(/^\((.*)\)$/, '$1'), dist: mo[1] ? mo[1].split(/\s+and\s+/).map((x) => longitud(x)) : null }; est.ancla = OPUESTA[k]; }
+      else {
+        // sin unidad: PGF cuenta en pt; un número pequeño casi siempre quiere decir cm (librería positioning)
+        const r = evaluar(v.split(/\s+and\s+/)[0]);
+        est.ancla = OPUESTA[k]; est.desplazar = { dir: k, d: r.dim ? r.v : Math.abs(r.v) >= 3 ? r.v : r.v * PT_CM };
+      }
       return;
     }
     const deprec = /^(above|below|left|right)( (left|right))? of$/.exec(k);
     if (deprec && v) { est.deDeprecado = { dir: deprec[1] + (deprec[2] || ''), nodo: v }; return; }
     if (v == null) {
-      const c = colorRGB(k, propios);
-      if (c) { est.color = c; return; }
+      const c = colorDe(k);
+      if (c) { est.color = c; est.colorPuesto = true; if (Array.isArray(est.dibujar) && ctx !== 'nodo') est.dibujar = 'actual'; return; }
     }
     switch (k) {
-      case 'draw': if (v == null) est.dibujar = est.dibujar || 'actual'; else if (v === 'none') est.dibujar = 'ninguno'; else est.dibujar = colorRGB(v, propios) || aviso(`Color desconocido: ${v}`) || 'actual'; est.dibujaNodo = v !== 'none'; return;
-      case 'fill': if (v == null) est.rellenar = 'actual'; else if (v === 'none') est.rellenar = null; else est.rellenar = colorRGB(v, propios) || (aviso(`Color desconocido: ${v}`), 'actual'); est.rellenaNodo = est.rellenar; est.rellenoExplicito = v != null && v !== 'none'; return;
-      case 'color': { const c = colorRGB(v, propios); if (c) est.color = c; else aviso(`Color desconocido: ${v}`); return; }
-      case 'text': { const c = colorRGB(v, propios); if (c) est.texto = c; return; }
-      case 'line width': est.lw = longitud(v, 1); return;
-      case 'dash pattern': { const n = [...v.matchAll(/(on|off)\s+([\d.]+\s*\w*)/g)].map((x) => longitud(x[2], 1)); est.dash = n.length ? n : null; return; }
+      case 'draw': if (v == null) est.dibujar = est.dibujar && est.dibujar !== 'ninguno' ? est.dibujar : 'actual'; else if (v === 'none') est.dibujar = 'ninguno'; else est.dibujar = colorDe(v) || aviso(`Color desconocido: ${v}`) || 'actual'; est.dibujaNodo = v !== 'none'; return;
+      case 'fill': if (v == null) est.rellenar = 'actual'; else if (v === 'none') est.rellenar = null; else est.rellenar = colorDe(v) || (aviso(`Color desconocido: ${v}`), 'actual'); est.rellenaNodo = est.rellenar; est.rellenoExplicito = v != null && v !== 'none'; est.sombreado = null; return;
+      case 'color': { if (v === 'none') return; const c = colorDe(v); if (c) { est.color = c; est.colorPuesto = true; if (Array.isArray(est.dibujar) && ctx !== 'nodo') est.dibujar = 'actual'; } else aviso(`Color desconocido: ${v}`); return; }
+      case 'text': { const c = colorDe(v); if (c) est.texto = c; return; }
+      case 'line width': est.lw = Math.max(0, longitud(v, 1)); return;
+      case 'dash pattern': { const n = [...v.matchAll(/(on|off)\s+([\d.]+\s*[a-z]*)/g)].map((x) => longitud(x[2], 1)); est.dash = n.length ? n : null; return; }
+      case 'dash': est.dash = [...v.matchAll(/(on|off)\s+([\d.]+\s*[a-z]*)/g)].map((x) => longitud(x[2], 1)); return;
       case 'opacity': est.opac = numero(v); return;
+      case 'transparent': est.opac = 0; return; case 'semitransparent': est.opac = 0.5; return; case 'nearly transparent': est.opac = 0.25; return; case 'very nearly transparent': est.opac = 0.1; return; case 'nearly opaque': est.opac = 0.75; return; case 'opaque': est.opac = 1; return;
       case 'draw opacity': est.opacDib = numero(v); return;
       case 'fill opacity': est.opacRel = numero(v); return;
       case 'text opacity': est.opacTxt = numero(v); return;
       case 'rounded corners': est.redondeo = v == null ? 4 : longitud(v, 1); return;
       case 'sharp corners': est.redondeo = 0; return;
-      case 'circle': case 'rectangle': case 'ellipse': case 'diamond': case 'coordinate': est.forma = k; return;
-      case 'shape': est.forma = v; return;
-      case 'inner sep': est.innerSep = longitud(v, 1); return;
-      case 'aspect': est.aspecto = numero(v); return;
+      case 'circle': case 'rectangle': case 'ellipse': case 'diamond': case 'coordinate': case 'cylinder': case 'regular polygon': case 'isosceles triangle': case 'trapezium': case 'star': case 'semicircle': case 'kite': case 'dart': case 'signal': case 'single arrow': case 'double arrow': case 'cloud': case 'rounded rectangle': case 'chamfered rectangle': case 'cross out': case 'strike out': case 'ground':
+        if (v != null && k !== 'rounded rectangle') return; est.forma = k; return;
+      case 'circle split': case 'circular sector': case 'ellipse split': est.forma = k.split(' ')[0].replace('circular', 'circle'); aviso(`La forma «${k}» se simplifica`); return;
+      case 'rectangle split': est.forma = 'rectangle'; aviso('La forma «rectangle split» se simplifica'); return;
+      case 'shape': if (/^(rectangle|circle|ellipse|diamond|coordinate|cylinder)$/.test(v) || FORMAS_POLI.has(v) || /out$/.test(v)) est.forma = v; else opcion(est, v, null, v, ctx, prof); return;
+      case 'shape aspect': case 'aspect': est.aspecto = numero(v); return;
+      case 'inner sep': est.innerSep = est.innerY = longitud(v, 1); est.sepPuesta = true; return;
+      case 'inner xsep': est.innerSep = longitud(v, 1); return;
+      case 'inner ysep': est.innerY = longitud(v, 1); return;
+      case 'outer sep': case 'outer xsep': case 'outer ysep': est.outerSep = v === 'auto' ? null : longitud(v, 1); return;
       case 'minimum size': est.minW = est.minH = longitud(v, 1); return;
       case 'minimum width': est.minW = longitud(v, 1); return;
       case 'minimum height': est.minH = longitud(v, 1); return;
       case 'text width': est.anchoTexto = longitud(v, 1); return;
-      case 'align': est.alinear = v; return;
-      case 'font': {
-        for (const [cmd, tam] of Object.entries(FUENTES)) if (v.includes(cmd)) est.fuente = tam;
-        if (/\\bfseries|\\bf\b/.test(v)) est.negrita = true;
-        if (/\\itshape|\\it\b/.test(v)) est.cursiva = true;
-        if (/\\ttfamily/.test(v)) est.mono = true;
-        if (/\\sffamily/.test(v)) est.sans = true;
-        return;
+      case 'text height': est.altoTxt = longitud(v, 1); return;
+      case 'text depth': est.profTxt = longitud(v, 1); return;
+      case 'align': case 'text justified': est.alinear = v || 'left'; return;
+      case 'text centered': est.alinear = 'center'; return; case 'text ragged': est.alinear = 'left'; return;
+      case 'font': case 'node font': fuenteDe(est, v); return;
+      case 'anchor': est.ancla = v; est.anclaPuesta = true; return;
+      case 'at': est.en = v.replace(/^\(([\s\S]*)\)$/, '$1'); return;
+      case 'name': est.nombre = v; return; case 'alias': est.alias = v; return;
+      case 'node contents': est.contenido = v; return;
+      case 'xshift': transformarLienzo(est, [1, 0, 0, 1, longitud(v, 1), 0]); return;
+      case 'yshift': transformarLienzo(est, [1, 0, 0, 1, 0, longitud(v, 1)]); return;
+      case 'shift': case 'shift only': { if (v == null) return; const p = puntoLocal(est, v.replace(/^\(([\s\S]*)\)$/, '$1')); transformarLienzo(est, [1, 0, 0, 1, p.x, p.y]); return; }
+      case 'scale': case 'xscale': case 'yscale': {
+        const f = numero(v);
+        if (ctx === 'nodo') { if (k === 'scale') est.escala *= Math.abs(f); return; }
+        transformarLienzo(est, [k === 'yscale' ? 1 : f, 0, 0, k === 'xscale' ? 1 : f, 0, 0]); return;
       }
-      case 'anchor': est.ancla = v; return;
-      case 'xshift': transformarLienzo(est, [1, 0, 0, 1, longitud(v), 0]); return;
-      case 'yshift': transformarLienzo(est, [1, 0, 0, 1, 0, longitud(v)]); return;
-      case 'shift': {
-        const p0 = coord(v.replace(/^\{|\}$/g, '').replace(/^\(|\)$/g, ''), { usarMatriz: false });
-        const p = aplicarV([est.ex.x, est.ex.y, est.ey.x, est.ey.y, 0, 0], p0);
-        transformarLienzo(est, [1, 0, 0, 1, p.x, p.y]); return;
-      }
-      case 'scale': { const f = numero(v); transformarLienzo(est, [f, 0, 0, f, 0, 0]); return; }
-      case 'xscale': transformarLienzo(est, [numero(v), 0, 0, 1, 0, 0]); return;
-      case 'yscale': transformarLienzo(est, [1, 0, 0, numero(v), 0, 0]); return;
+      case 'xslant': transformarLienzo(est, [1, 0, numero(v), 1, 0, 0]); return;
+      case 'yslant': transformarLienzo(est, [1, numero(v), 0, 1, 0, 0]); return;
+      case 'cm': { const q = dividirComas(v); const p = q[4] ? puntoLocal(est, q[4].replace(/^\(|\)$/g, '')) : { x: 0, y: 0 }; transformarLienzo(est, [...q.slice(0, 4).map(numero), p.x, p.y]); return; }
       case 'rotate': {
         const g = numero(v);
         if (ctx === 'nodo') { est.giro = (est.giro || 0) + g; return; }
-        const a = g * RAD; transformarLienzo(est, [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]); return;
+        transformarLienzo(est, girarM(g)); return;
+      }
+      case 'rotate around': {
+        const m = /^([\s\S]+?):\s*\(([\s\S]*)\)$/.exec(v); if (!m) throw new Error('rotate around');
+        const p = puntoLocal(est, m[2]);
+        transformarLienzo(est, [1, 0, 0, 1, p.x, p.y]); transformarLienzo(est, girarM(numero(m[1]))); transformarLienzo(est, [1, 0, 0, 1, -p.x, -p.y]); return;
+      }
+      case 'scale around': { const m = /^([\s\S]+?):\s*\(([\s\S]*)\)$/.exec(v); const p = puntoLocal(est, m[2]), f = numero(m[1]); transformarLienzo(est, [f, 0, 0, f, p.x * (1 - f), p.y * (1 - f)]); return; }
+      case 'rotate around x': case 'rotate around y': case 'rotate around z': {
+        const c = Math.cos(numero(v) * RAD), n = Math.sin(numero(v) * RAD);
+        const X = est.ex, Y = est.ey, Z = { x: est.ez.x / PT_CM, y: est.ez.y / PT_CM };
+        const comb = (a, p, b, q) => ({ x: a * p.x + b * q.x, y: a * p.y + b * q.y });
+        let nx = X, ny = Y, nz = Z;
+        if (k.endsWith('x')) { ny = comb(c, Y, n, Z); nz = comb(-n, Y, c, Z); } else if (k.endsWith('y')) { nx = comb(c, X, -n, Z); nz = comb(n, X, c, Z); } else { nx = comb(c, X, n, Y); ny = comb(-n, X, c, Y); }
+        est.ex = nx; est.ey = ny; est.ez = { x: nz.x * PT_CM, y: nz.y * PT_CM }; rehacerMatriz(est); return;
       }
       case 'x': case 'y': case 'z': {
         // x=2cm  o  x={(1cm,0.5cm)}: vector del eje (en pt)
         let vec;
-        if (/^\(/.test(v)) vec = coord(v.replace(/^\(|\)$/g, ''), { usarMatriz: false, sinEjes: true });
+        if (/^\(/.test(v)) { const p = v.replace(/^\(([\s\S]*)\)$/, '$1'); const q = dividirComas(p); vec = q.length === 2 ? { x: longitud(q[0]), y: longitud(q[1]) } : puntoLocal({ ...nuevoEstilo(), mLienzo: ID }, p); }
         else { const L = longitud(v); vec = k === 'x' ? { x: L, y: 0 } : k === 'y' ? { x: 0, y: L } : { x: -0.385 * L, y: -0.385 * L }; }
         if (k === 'z') { est.ez = vec; return; }
         est[k === 'x' ? 'ex' : 'ey'] = { x: vec.x / PT_CM, y: vec.y / PT_CM };
         rehacerMatriz(est); return;
       }
+      case 'transform shape': est.girarCon = v !== 'false'; return;
       case 'sloped': est.inclinado = true; return;
-      case 'double': est.doble = v == null ? COLORES.white : (colorRGB(v, propios) || COLORES.white); return;
+      case 'auto': est.auto = v === 'right' ? 'right' : v === 'false' ? null : 'left'; return;
+      case 'swap': case "'": est.voltear = !est.voltear; return;
+      case 'double': case 'double equal sign distance': est.doble = v == null ? COLORES.white : (colorDe(v) || COLORES.white); if (k !== 'double') est.dobleDist = 1.6; return;
       case 'double distance': est.dobleDist = longitud(v, 1); if (!est.doble) est.doble = COLORES.white; return;
+      case 'double distance between line centers': est.dobleDist = Math.max(0.1, longitud(v, 1) - est.lw); if (!est.doble) est.doble = COLORES.white; return;
       case 'shorten >': est.acortarF = longitud(v, 1); return;
       case 'shorten <': est.acortarI = longitud(v, 1); return;
-      case 'line cap': est.cap = v === 'rect' ? 'square' : v; return;
-      case 'line join': est.join = v; return;
+      case 'line cap': case 'cap': est.cap = v === 'rect' ? 'square' : v; return;
+      case 'line join': case 'join': est.join = v; return;
       case 'even odd rule': est.reglaPar = true; return;
       case 'nonzero rule': est.reglaPar = false; return;
-      case 'pattern': est.patron = leerPatron(v); return;
-      case 'pattern color': est.patronColor = colorRGB(v, propios); if (!est.patronColor) aviso(`Color desconocido: ${v}`); return;
+      case 'pattern': est.patron = v === 'none' ? null : leerPatron(v); return;
+      case 'pattern color': est.patronColor = colorDe(v); if (!est.patronColor) aviso(`Color desconocido: ${v}`); return;
       case 'top color': case 'bottom color': case 'middle color': case 'left color': case 'right color': {
-        const c = colorRGB(v, propios); if (!c) { aviso(`Color desconocido: ${v}`); return; }
-        const horiz = k === 'left color' || k === 'right color';
-        const s = est.sombreado && est.sombreado.tipo === 'axis' && est.sombreado.horiz === horiz ? { ...est.sombreado }
-          : { tipo: 'axis', horiz, a: COLORES.gray, b: COLORES.white, medio: null, ang: est.sombreado ? est.sombreado.ang || 0 : 0 };
-        if (k === 'top color' || k === 'left color') s.a = c; else if (k === 'middle color') s.medio = c; else s.b = c;
+        const c = colorDe(v); if (!c) { aviso(`Color desconocido: ${v}`); return; }
+        const eje = est.sombreado && est.sombreado.tipo === 'axis' ? est.sombreado : null;
+        const horiz = k === 'middle color' ? !!(eje && eje.horiz) : k === 'left color' || k === 'right color';
+        const s = eje && eje.horiz === horiz ? { ...eje } : { tipo: 'axis', horiz, a: COLORES.white, b: COLORES.white, medio: eje ? eje.medio : null, ang: est.sombreado ? est.sombreado.ang || 0 : 0 };
+        if (k === 'top color' || k === 'left color') { s.a = c; s.medio = null; } else if (k === 'middle color') s.medio = c; else { s.b = c; s.medio = null; }
         est.sombreado = s; return;
       }
       case 'inner color': case 'outer color': {
-        const c = colorRGB(v, propios); if (!c) { aviso(`Color desconocido: ${v}`); return; }
+        const c = colorDe(v); if (!c) { aviso(`Color desconocido: ${v}`); return; }
         const s = est.sombreado && est.sombreado.tipo === 'radial' ? { ...est.sombreado } : { tipo: 'radial', a: COLORES.gray, b: COLORES.white };
         if (k === 'inner color') s.a = c; else s.b = c;
         est.sombreado = s; return;
       }
-      case 'ball color': { const c = colorRGB(v, propios); if (!c) { aviso(`Color desconocido: ${v}`); return; } est.sombreado = { tipo: 'ball', a: c }; return; }
+      case 'ball color': { const c = colorDe(v); if (!c) { aviso(`Color desconocido: ${v}`); return; } est.sombreado = { tipo: 'ball', a: c }; return; }
+      case 'shade': est.sombreado = est.sombreado || { tipo: 'axis', horiz: false, a: COLORES.gray, b: COLORES.white, ang: 0 }; est.sombraRelleno = true; return;
       case 'shading': {
         if (v === 'ball') est.sombreado = { tipo: 'ball', a: est.sombreado?.a || COLORES.blue };
         else if (v === 'radial') est.sombreado = { tipo: 'radial', a: est.sombreado?.a || COLORES.gray, b: est.sombreado?.b || COLORES.white };
@@ -771,32 +1015,39 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
         return;
       }
       case 'shading angle': est.sombreado = { tipo: 'axis', horiz: false, a: COLORES.gray, b: COLORES.white, ...(est.sombreado || {}), ang: numero(v) }; return;
+      case 'drop shadow': case 'circular drop shadow': case 'copy shadow': case 'double copy shadow': case 'blur shadow': {
+        const x = v && /shadow xshift\s*=\s*([^,]+)/.exec(v), y = v && /shadow yshift\s*=\s*([^,]+)/.exec(v), o = v && /opacity\s*=\s*([^,]+)/.exec(v);
+        est.sombra = { dx: x ? longitud(x[1], 1) : 2.15, dy: y ? longitud(y[1], 1) : -2.15, op: o ? numero(o[1]) : 0.5, copia: /copy/.test(k) }; return;
+      }
+      case 'no shadows': est.sombra = null; return;
       case 'decorate': est.decorar = v == null || v === 'true'; return;
       case 'decoration': est.decor = leerDecoracion(v, est.decor); return;
-      case 'postaction': {
-        if (!/\bdecorate\b/.test(v)) { if (!/^\s*$/.test(v)) aviso(`«postaction» solo se muestra con «decorate»`); return; }
-        const t = aplicarOpciones({ ...est, decorar: false, dibujar: null, citas: [] }, v, ctx, prof + 1);
-        est.post = { decor: t.decor && t.decor !== est.decor ? t.decor : null, color: t.dibujar && t.dibujar !== 'actual' && t.dibujar !== 'ninguno' ? t.dibujar : null, lw: t.lw, flechaF: t.flechaF, flechaI: t.flechaI };
-        return;
+      case 'preaction': case 'postaction': {
+        const t = aplicarOpciones({ ...est, decorar: false, dibujar: null, rellenar: null, rellenoExplicito: false, patron: null, sombreado: null, decor: est.decor, citas: [] }, v, ctx, prof + 1);
+        est.acciones = [...(est.acciones || []), { pre: k === 'preaction', est: t, decor: t.decorar ? (t.decor !== est.decor ? t.decor : null) : false }]; return;
       }
       case 'mark': est.marca = v === 'none' ? null : v; return;
       case 'mark size': est.marcaTam = longitud(v, 1); return;
+      case 'mark options': { const c = /(?:^|,)\s*(?:fill|color|draw)\s*=\s*([^,]+)/.exec(v || ''); if (c && colorDe(c[1])) est.marcaColor = colorDe(c[1]); const sc = /scale\s*=\s*([\d.]+)/.exec(v || ''); if (sc) est.marcaTam *= +sc[1]; return; }
       case 'only marks': est.soloMarcas = true; if (!est.marca) est.marca = '*'; return;
-      case 'no marks': case 'no markers': est.marca = null; return;
-      case 'regular polygon': case 'isosceles triangle': case 'trapezium': case 'star': case 'semicircle': est.forma = k; return;
+      case 'no marks': case 'no markers': case 'mark none': est.marca = null; return;
       case 'regular polygon sides': est.lados = Math.max(3, Math.min(40, Math.round(numero(v)))); return;
       case 'isosceles triangle apex angle': est.apice = numero(v); return;
       case 'trapezium left angle': est.trapIzq = numero(v); return;
       case 'trapezium right angle': est.trapDer = numero(v); return;
       case 'trapezium angle': est.trapIzq = est.trapDer = numero(v); return;
+      case 'trapezium stretches': case 'trapezium stretches body': case 'isosceles triangle stretches': return;
       case 'star points': est.puntasEstrella = Math.max(3, Math.min(40, Math.round(numero(v)))); return;
       case 'star point ratio': est.razonEstrella = numero(v); return;
       case 'star point height': est.alturaEstrella = longitud(v, 1); return;
+      case 'cloud puffs': est.nubes = Math.max(4, Math.min(30, Math.round(numero(v)))); return;
       case 'shape border rotate': est.girarBorde = numero(v); return;
       case 'angle radius': est.angRadio = longitud(v, 1); return;
       case 'angle eccentricity': est.angExc = numero(v); return;
       case 'pic text': est.citas = [...(est.citas || []), { texto: v, opc: '' }]; return;
-      case 'tdplot_main_coords': return;
+      case 'pic text options': est.opcPic = v; return;
+      case 'pic actions': return;
+      case 'tdplot_main_coords': case 'tdplot_rotated_coords': return;
       case 'pos': est.pos = numero(v); return;
       case 'midway': est.pos = 0.5; return;
       case 'near start': est.pos = 0.25; return;
@@ -805,235 +1056,482 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
       case 'at end': est.pos = 1; return;
       case 'very near start': est.pos = 0.125; return;
       case 'very near end': est.pos = 0.875; return;
-      case 'node distance': est.nodeDistance = v.split(/\s+and\s+/).map((x) => longitud(x)); if (est.nodeDistance.length === 1) est.nodeDistance.push(est.nodeDistance[0]); return;
+      case 'on grid': est.enRejilla = v !== 'false'; return;
+      case 'node distance': est.nodeDistance = v.split(/\s+and\s+/).map((x) => longitud(x)); return;
       case 'label': est.etiquetas = [...est.etiquetas, v]; return;
-      case 'step': { const p = /^\(?([^,]+),([^)]+)\)?$/.exec(v); est.paso = p ? [longitud(p[1]), longitud(p[2])] : [longitud(v), longitud(v)]; return; }
-      case 'xstep': est.paso = [longitud(v), est.paso[1]]; return;
-      case 'ystep': est.paso = [est.paso[0], longitud(v)]; return;
-      case 'help lines': est.color = COLORES.gray; est.lw = 0.2; return;
+      case 'pin': est.pines = [...est.pines, v]; return;
+      case 'fit': est.fit = v; est.forma = est.forma || 'rectangle'; return;
+      case 'step': { const p = /^\(?([^,]+),([^)]+)\)?$/.exec(v); est.paso = p ? [medida(p[1]), medida(p[2])] : [medida(v), medida(v)]; return; }
+      case 'xstep': est.paso = [medida(v), est.paso[1]]; return;
+      case 'ystep': est.paso = [est.paso[0], medida(v)]; return;
       case 'domain': { const [a, b] = v.split(':'); est.dominio = [numero(a), numero(b)]; return; }
-      case 'samples': est.muestras = Math.max(2, Math.min(400, Math.round(numero(v)))); return;
+      case 'samples': est.muestras = Math.max(2, Math.min(600, Math.round(numero(v)))); return;
+      case 'samples at': est.puntosEn = expandirLista(v).map(numero); return;
       case 'variable': est.variable = v; return;
-      case 'smooth': est.liso = true; return;
+      case 'smooth': est.liso = true; est.cerradaPlot = false; return;
+      case 'smooth cycle': case 'closed hobby': est.liso = true; est.cerradaPlot = true; return;
+      case 'sharp plot': est.liso = false; return; case 'sharp cycle': est.cerradaPlot = true; return;
+      case 'const plot': case 'const plot mark left': case 'ycomb': case 'xcomb': case 'ybar': case 'xbar': est.plotTipo = k.replace(' mark left', ''); return;
+      case 'tension': est.tension = numero(v); return;
       case 'out': est.outA = numero(v); return;
       case 'in': est.inA = numero(v); return;
       case 'bend left': est.curvar = v == null ? 30 : numero(v); return;
       case 'bend right': est.curvar = -(v == null ? 30 : numero(v)); return;
+      case 'loop': case 'loop above': case 'loop below': case 'loop left': case 'loop right': est.bucle = k.slice(5) || 'above'; return;
+      case 'min distance': est.minDist = longitud(v, 1); return;
       case 'looseness': est.holgura = numero(v); return;
       case 'level distance': est.nivel = longitud(v); return;
       case 'sibling distance': est.hermanos = longitud(v); return;
-      case 'grow': est.crecer = v; return;
-      case 'radius': est.radio = longitud(v); return;
-      case 'x radius': est.radioX = longitud(v); return;
-      case 'y radius': est.radioY = longitud(v); return;
+      case 'grow': case "grow'": est.crecer = v; return;
+      case 'radius': est.radio = medida(v); return;
+      case 'x radius': est.radioX = medida(v); return;
+      case 'y radius': est.radioY = medida(v); return;
       case 'start angle': est.anguloIni = numero(v); return;
       case 'end angle': est.anguloFin = numero(v); return;
       case 'delta angle': est.anguloDelta = numero(v); return;
-      case 'cylinder': est.forma = 'rectangle'; aviso('La forma «cylinder» se muestra como rectángulo'); return;
-      case 'preaction': case 'drop shadow': case 'circular drop shadow': case 'copy shadow': case 'double copy shadow':
-        aviso(`«${k}» no se muestra en la vista previa (sí al compilar)`); return;
-      default:
+      case 'name path': case 'name path global': est.nombreCamino = v; return;
+      case 'name path local': est.nombreCamino = v; return;
+      case 'name intersections': intersecciones(est, v); return;
+      case 'on background layer': est.fondo = true; return;
+      case 'matrix of nodes': est.matrizNodos = 'texto'; return;
+      case 'matrix of math nodes': est.matrizNodos = 'mate'; return;
+      case 'row sep': case 'column sep': { const d = dividirComas(v).reduce((a, x) => { try { return a + longitud(x, 1); } catch { return a; } }, 0); est[k === 'row sep' ? 'sepFila' : 'sepCol'] = d; return; }
+      case 'nodes': est.estNodos = (est.estNodos ? est.estNodos + ',' : '') + v; return;
+      case 'left delimiter': est.delimI = v.replace(/^\\/, ''); return;
+      case 'right delimiter': est.delimD = v.replace(/^\\/, ''); return;
+      case 'thin': case 'execute at begin node': case 'execute at end node': case 'every node': return;
+      case 'canvas is xy plane at z': case 'canvas is yx plane at z': case 'canvas is xz plane at y': case 'canvas is zx plane at y': case 'canvas is yz plane at x': case 'canvas is zy plane at x': {
+        const V = { x: est.ex, y: est.ey, z: { x: est.ez.x / PT_CM, y: est.ez.y / PT_CM } }, a = V[k[10]], b = V[k[11]], c = V[k[k.length - 1]], t = numero(v) * PT_CM;
+        transformarLienzo(est, [a.x, a.y, b.x, b.y, c.x * t, c.y * t]); est.ex = { x: 1, y: 0 }; est.ey = { x: 0, y: 1 }; rehacerMatriz(est); return;
+      }
+      default: {
+        if (/^canvas is/.test(k)) return;
+        const b = bipolo(k, v, est); if (b) { est.bip = { ...(est.bip || {}), ...b }; return; }
         if (SILENCIO.test(k)) return;
-        aviso(`Opción no reconocida: «${crudo}» (se ignora en la vista previa)`);
+        aviso(`Opción no reconocida: «${crudo}» (se ignora en el dibujo)`);
+      }
     }
   }
-  const estiloDe = (base, txt, ctx) => aplicarOpciones({ ...base, etiquetas: [], citas: [] }, txt, ctx);
+  function fuenteDe(est, v) {
+    for (const m of v.matchAll(/\\([a-zA-Z]+)/g)) {
+      const c = m[1];
+      if (FUENTES['\\' + c]) est.fuente = FUENTES['\\' + c];
+      else if (c === 'bfseries' || c === 'bf') est.negrita = true; else if (c === 'itshape' || c === 'it' || c === 'em') est.cursiva = true;
+      else if (c === 'ttfamily' || c === 'tt') { est.mono = true; est.sans = false; } else if (c === 'sffamily' || c === 'sf') { est.sans = true; est.mono = false; }
+      else if (c === 'normalfont' || c === 'rmfamily') { est.sans = est.mono = false; if (c === 'normalfont') est.negrita = est.cursiva = false; }
+      else if (c === 'color') { const g = /\\color\{([^}]*)\}/.exec(v); const cc = g && colorDe(g[1]); if (cc) est.texto = cc; }
+    }
+    const fs = /\\fontsize\{?([\d.]+)/.exec(v); if (fs) est.fuente = +fs[1];
+  }
+  const girarM = (g) => { const a = g * RAD; return [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]; };
+  const estiloDe = (base, txt, ctx) => aplicarOpciones({ ...base, etiquetas: [], pines: [], citas: [], acciones: null, nombre: null, alias: null, en: null, bip: null, nombreCamino: null, fit: null, contenido: null }, txt, ctx);
   const colorFinal = (c, est) => (c === 'actual' || c == null ? est.color : c);
+  const cada = (n) => { const e = estilos.get(n); return e ? (typeof e === 'string' ? e : e.cuerpo) + ',' : ''; };
 
   // ── coordenadas ──
-  const ctxDe = (e) => ({ matriz: e.matriz, mLienzo: e.mLienzo || ID, ez: e.ez || { x: -0.385 * PT_CM, y: -0.385 * PT_CM } });
-  let ctxCoord = ctxDe({ matriz: ID });
-  function coord(txt, { usarMatriz = true, sinEjes = false } = {}) {
-    const m = usarMatriz ? ctxCoord.matriz : ID;
-    let t = txt.trim().replace(/^(?:canvas|xyz)\s+cs:\s*/, '').replace(/^axis cs:\s*/, '');
-    if (/^canvas polar cs:|^polar cs:/.test(t)) {
-      const ang = /angle\s*=\s*([^,]+)/.exec(t), rad = /radius\s*=\s*([^,]+)/.exec(t);
-      t = `${ang ? ang[1] : 0}:${rad ? rad[1] : 0}`;
+  const ctxDe = (e) => ({ mLienzo: e.mLienzo || ID, matriz: e.matriz || ID, ex: e.ex || { x: 1, y: 0 }, ey: e.ey || { x: 0, y: 1 }, ez: e.ez || { x: -0.385 * PT_CM, y: -0.385 * PT_CM }, mapa: e.mapa || null, relCs: e.relCs || null, est: e });
+  let ctxCoord = ctxDe({});
+  /** Punto del lienzo a partir de coordenadas evaluadas: las que llevan unidad no pasan por los vectores x, y, z. */
+  function punto(x, y, z = null, c = ctxCoord) {
+    if (c.mapa) { if (!x.dim) x = { v: c.mapa.x(x.v), dim: false }; if (!y.dim) y = { v: c.mapa.y(y.v), dim: false }; }
+    const X = x.dim ? { x: x.v, y: 0 } : { x: c.ex.x * x.v * PT_CM, y: c.ex.y * x.v * PT_CM };
+    const Y = y.dim ? { x: 0, y: y.v } : { x: c.ey.x * y.v * PT_CM, y: c.ey.y * y.v * PT_CM };
+    const zf = z ? (z.dim ? z.v / PT_CM : z.v) : 0;
+    return aplicar(c.mLienzo, { x: X.x + Y.x + c.ez.x * zf, y: X.y + Y.y + c.ez.y * zf });
+  }
+  /** Coordenada escrita dentro de una opción (shift, rotate around): en el sistema del lienzo de `est`. */
+  function puntoLocal(est, t) {
+    const prev = ctxCoord;
+    ctxCoord = ctxDe(est);
+    try { const p = coord(t); return aplicar(invertir(est.mLienzo), p); } finally { ctxCoord = prev; }
+  }
+  const DIR = { up: 90, down: -90, left: 180, right: 0, north: 90, south: -90, east: 0, west: 180, 'north east': 45, 'north west': 135, 'south east': -45, 'south west': -135 };
+  function coord(txt) {
+    let t = sinLlaves(txt.trim()).trim();
+    if (t[0] === '[') { // ([xshift=2mm]a.north) · ([shift={(1,0)}]a)
+      const o = opcEn(t, 0), resto = t.slice(o.fin), prev = ctxCoord;
+      if (/scale|rotate/.test(o.txt) && !nodos.has(resto.trim())) { const e = estiloDe(ctxCoord.est, o.txt, 'camino'); ctxCoord = ctxDe(e); try { return coord(resto); } finally { ctxCoord = prev; } }
+      const e = estiloDe({ ...ctxCoord.est, mLienzo: [...ctxCoord.mLienzo.slice(0, 4), 0, 0] }, o.txt, 'camino');
+      const p = coord(resto); return { x: p.x + e.mLienzo[4], y: p.y + e.mLienzo[5] };
     }
     if (/^\$[\s\S]*\$$/.test(t)) return calc(t.slice(1, -1).trim());
+    const cs = /^([a-z ]+?)\s*cs\s*:\s*([\s\S]*)$/.exec(t);
+    if (cs) {
+      const val = (k, d = '0') => { const m = new RegExp(`(?:^|,)\\s*${k}\\s*=\\s*(\\{[^}]*\\}|[^,]+)`).exec(cs[2]); return m ? m[1].replace(/^\{|\}$/g, '') : d; };
+      switch (cs[1].trim()) {
+        case 'canvas polar': case 'xy polar': case 'polar': t = `${val('angle')}:${val('radius', val('x radius'))}`; break;
+        case 'canvas': case 'xyz': t = /=/.test(cs[2]) ? [val('x'), val('y'), val('z', '')].filter((x) => x !== '').join(',') : cs[2]; break;
+        case 'node': { const a = val('anchor', val('angle', '')); t = val('name') + (a ? '.' + a : ''); break; }
+        case 'axis': case 'axis direction': t = cs[2]; break;
+        case 'rel axis': case 'axis description': { const [x, y] = dividirComas(cs[2]).map(numero); if (ctxCoord.relCs) return ctxCoord.relCs(x, y); t = cs[2]; break; }
+        case 'barycentric': { let w = 0, x = 0, y = 0; for (const q of dividirComas(cs[2])) { const [n, v] = q.split('='); const p = coord(n), f = numero(v); w += f; x += p.x * f; y += p.y * f; } return { x: x / w, y: y / w }; }
+        case 'intersection': { const f = val('first line', '').split('--').map((x) => coord(x.replace(/^\s*\(|\)\s*$/g, ''))), g = val('second line', '').split('--').map((x) => coord(x.replace(/^\s*\(|\)\s*$/g, ''))); return cruceRectas(f, g); }
+        case 'perpendicular': { const h = coord(val('horizontal line through').replace(/^\(|\)$/g, '')), v2 = coord(val('vertical line through').replace(/^\(|\)$/g, '')); return { x: v2.x, y: h.y }; }
+        default: throw new Error(`Sistema de coordenadas «${cs[1]} cs» no soportado`);
+      }
+    }
+    // (a |- b), (a -| b)
+    const perp = separarNivel(t, /^(\|-|-\|)/);
+    if (perp) {
+      const inv = invertir(ctxCoord.mLienzo), quita = (x) => x.trim().replace(/^\(([\s\S]*)\)$/, '$1');
+      const a = aplicar(inv, coord(quita(perp[0]))), b = aplicar(inv, coord(quita(perp[2])));
+      return aplicar(ctxCoord.mLienzo, perp[1] === '|-' ? { x: a.x, y: b.y } : { x: b.x, y: a.y });
+    }
+    const mi = /^intersection(?:\s+\d+)?\s+of\s+([\s\S]+?)\s*--\s*([\s\S]+?)\s+and\s+([\s\S]+?)\s*--\s*([\s\S]+)$/.exec(t);
+    if (mi) { const q = mi.slice(1).map((x) => coord(x.trim().replace(/^\(([\s\S]*)\)$/, '$1'))); return cruceRectas([q[0], q[1]], [q[2], q[3]]); }
+    if (nodos.has(t)) return puntoDeNodo(t);
     const partes = dividirComas(t);
-    if (partes.length === 2) {
-      const x = evaluar(partes[0]), y = evaluar(partes[1]);
-      if (sinEjes) return { x: x.dim ? x.v : x.v * PT_CM, y: y.dim ? y.v : y.v * PT_CM };
-      return aplicar(m, { x: x.dim ? x.v : x.v * PT_CM, y: y.dim ? y.v : y.v * PT_CM });
-    }
-    if (partes.length === 3) {
-      // 3D: x·ex + y·ey (en la matriz) + z·ez (vector del eje z, en el lienzo)
-      const x = evaluar(partes[0]), y = evaluar(partes[1]), z = evaluar(partes[2]);
-      const p = aplicar(m, { x: x.dim ? x.v : x.v * PT_CM, y: y.dim ? y.v : y.v * PT_CM });
-      const zf = z.dim ? z.v / PT_CM : z.v;
-      const vz = aplicarV(usarMatriz ? ctxCoord.mLienzo : ID, ctxCoord.ez);
-      return { x: p.x + vz.x * zf, y: p.y + vz.y * zf };
-    }
+    if (partes.length === 2) return punto(evaluar(partes[0]), evaluar(partes[1]));
+    if (partes.length === 3) return punto(evaluar(partes[0]), evaluar(partes[1]), evaluar(partes[2]));
     // polar: ángulo:radio
-    const pol = /^([^:]+):([\s\S]+)$/.exec(t);
-    if (pol && !nodos.has(t)) {
-      const a = numero(pol[1]) * RAD;
-      const r2 = pol[2].split(/\s+and\s+/);
-      const rx = longitud(r2[0]), ry = r2[1] ? longitud(r2[1]) : rx;
-      return aplicar(m, { x: rx * Math.cos(a), y: ry * Math.sin(a) });
+    const pol = separarNivel(t, /^:/);
+    if (pol) {
+      const d = pol[0].trim(), a = (d in DIR ? DIR[d] : numero(d)) * RAD;
+      const r2 = pol[2].split(/\s+and\s+/), rx = evaluar(r2[0]), ry = r2[1] ? evaluar(r2[1]) : rx;
+      return punto({ v: rx.v * Math.cos(a), dim: rx.dim }, { v: ry.v * Math.sin(a), dim: ry.dim });
     }
     return puntoDeNodo(t);
   }
-  function puntoDeNodo(t, hacia = null) {
-    const mm = /^(.+?)(?:\.(.+))?$/.exec(t.trim());
-    let n = nodos.get(t.trim()), ancla = null;
-    if (!n && mm && nodos.has(mm[1].trim())) { n = nodos.get(mm[1].trim()); ancla = mm[2].trim(); }
+  /** Parte `t` por el primer separador de nivel superior: [izq, sep, der] o null. */
+  function separarNivel(t, re) {
+    let d = 0;
+    for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === '\\') { i++; continue; } if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (d === 0) { const m = re.exec(t.slice(i, i + 2)); if (m && i > 0) return [t.slice(0, i), m[0], t.slice(i + m[0].length)]; } }
+    return null;
+  }
+  function cruceRectas([a, b], [c, d]) {
+    const den = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
+    if (Math.abs(den) < 1e-9) throw new Error('Las rectas no se cortan');
+    const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / den;
+    return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+  }
+  function puntoDeNodo(t) {
+    t = t.trim();
+    let n = nodos.get(t), ancla = null;
+    if (!n) { const k = t.lastIndexOf('.'); if (k > 0 && nodos.has(t.slice(0, k).trim())) { n = nodos.get(t.slice(0, k).trim()); ancla = t.slice(k + 1).trim(); } }
+    if (!n && /^current (bounding box|page)(\.|$)/.test(t)) {
+      const c = cajaDe(elementos) || { x0: 0, y0: 0, x1: 0, y1: 0 };
+      n = { x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2, w: c.x1 - c.x0, h: c.y1 - c.y0, os: 0, forma: 'rectangle' };
+      const k = t.lastIndexOf('.'); ancla = k > 0 ? t.slice(k + 1).trim() : null;
+    }
     if (!n) throw new Error(`No existe el nodo o coordenada «${t}»`);
     if (!ancla) return { x: n.x, y: n.y, nodo: n };
     return anclaje(n, ancla);
   }
-  function anclaje(n, ancla) {
-    if (/^-?[\d.]+$/.test(ancla)) return borde(n, Number(ancla));
-    const ex = anclaExtra(n, ancla); if (ex) return ex;
+  const rota = (v, g) => { if (!g) return v; const a = g * RAD; return { x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) }; };
+  /** Desplazamiento de un ancla respecto al centro, sin girar. */
+  function anclaRel(n, ancla) {
+    const os = n.os || 0;
+    if (/^-?[\d.]+$/.test(ancla)) return bordeRel(n, Number(ancla));
+    const e = n.anclas && n.anclas[ancla];
+    if (e) return e;
+    const mb = /^(base|mid|text)(?: (east|west))?$/.exec(ancla);
+    if (mb && n.forma !== 'coordinate') {
+      const y = (n.base ?? 0) + (mb[1] === 'mid' ? 0.215 * (n.fuente || 10) : 0);
+      return { x: mb[2] === 'east' ? n.w / 2 + os : mb[2] === 'west' ? -n.w / 2 - os : mb[1] === 'text' ? -(n.tw || 0) / 2 : 0, y };
+    }
     const d = ANCLAS[ancla];
     if (!d) throw new Error(`Ancla desconocida: ${ancla}`);
-    if (!d[0] && !d[1]) return { x: n.x, y: n.y };
-    if (n.forma === 'rectangle' || n.forma === 'coordinate') return { x: n.x + d[0] * n.w / 2, y: n.y + d[1] * n.h / 2 };
-    return borde(n, Math.atan2(d[1], d[0]) / RAD);
+    if (!d[0] && !d[1]) return { x: 0, y: 0 };
+    if (n.forma === 'coordinate') return { x: 0, y: 0 };
+    if (n.forma === 'rectangle' || n.forma === 'cylinder' || /out$/.test(n.forma)) return { x: d[0] * (n.w / 2 + os), y: d[1] * (n.h / 2 + os) };
+    return bordeRel(n, Math.atan2(d[1], d[0]) / RAD);
   }
-  function anclaExtra(n, ancla) {
-    const e = n.anclas && n.anclas[ancla];
-    return e ? { x: n.x + e.x, y: n.y + e.y } : null;
-  }
-  /** Punto del borde de un nodo en la dirección `ang` (grados). */
-  function borde(n, ang) {
-    const a = ang * RAD, cx = Math.cos(a), sy = Math.sin(a);
-    const w = n.w / 2, h = n.h / 2;
-    if (n.forma === 'coordinate' || (!w && !h)) return { x: n.x, y: n.y };
+  function anclaje(n, ancla) { const v = rota(anclaRel(n, ancla), n.giro); return { x: n.x + v.x, y: n.y + v.y }; }
+  /** Punto del borde en la dirección `ang` (grados), respecto al centro y sin girar. */
+  function bordeRel(n, ang) {
+    const a = ang * RAD, cx = Math.cos(a), sy = Math.sin(a), os = n.os || 0;
+    if (n.forma === 'coordinate' || (!n.w && !n.h)) return { x: 0, y: 0 };
+    const w = n.w / 2 + os, h = n.h / 2 + os;
     if (n.poly) {
       // primer corte del rayo desde el centro con el contorno
       let t = Infinity;
       for (let k = 0; k < n.poly.length; k++) {
-        const a = n.poly[k], b = n.poly[(k + 1) % n.poly.length];
-        const ex = b.x - a.x, ey = b.y - a.y, den = cx * ey - sy * ex;
+        const p = n.poly[k], b = n.poly[(k + 1) % n.poly.length];
+        const ex = b.x - p.x, ey = b.y - p.y, den = cx * ey - sy * ex;
         if (Math.abs(den) < 1e-12) continue;
-        const tt = (a.x * ey - a.y * ex) / den, u = (a.x * sy - a.y * cx) / den;
+        const tt = (p.x * ey - p.y * ex) / den, u = (p.x * sy - p.y * cx) / den;
         if (tt > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) t = Math.min(t, tt);
       }
-      if (Number.isFinite(t)) return { x: n.x + t * cx, y: n.y + t * sy };
+      if (Number.isFinite(t)) return { x: (t + os) * cx, y: (t + os) * sy };
     }
     let t;
     if (n.forma === 'circle') t = Math.max(w, h);
     else if (n.forma === 'ellipse') t = 1 / Math.sqrt((cx / w) ** 2 + (sy / h) ** 2);
     else if (n.forma === 'diamond') t = 1 / (Math.abs(cx) / w + Math.abs(sy) / h);
     else t = Math.min(Math.abs(cx) > 1e-9 ? w / Math.abs(cx) : Infinity, Math.abs(sy) > 1e-9 ? h / Math.abs(sy) : Infinity);
-    return { x: n.x + t * cx, y: n.y + t * sy };
+    return { x: t * cx, y: t * sy };
   }
+  function borde(n, ang) { const v = rota(bordeRel(n, ang - (n.giro || 0)), n.giro); return { x: n.x + v.x, y: n.y + v.y }; }
   const bordeHacia = (n, p) => borde(n, Math.atan2(p.y - n.y, p.x - n.x) / RAD);
+  /** Librería calc: ($(a)!0.5!(b)$), ($(a)!1cm!90:(b)$), ($(a)!(p)!(b)$), ($2*(a)-(b)+(1,0)$)… con modificadores encadenados. */
   function calc(expr) {
-    // ($(a)!0.5!(b)$), ($(a)+(1,0)$), ($(a)!1cm!(b)$), ($2*(a)-(b)$)
-    const part = /^\(([^()]*(?:\([^()]*\))?[^()]*)\)\s*!\s*([^!]+)\s*!\s*\(([^()]*)\)$/.exec(expr);
-    if (part) {
-      const a = coord(part[1]), b = coord(part[3]);
-      const tt = evaluar(part[2]);
-      const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const t = tt.dim ? tt.v / d : tt.v;
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    }
-    let x = 0, y = 0, i = 0;
     const s = expr;
-    let signo = 1;
+    let i = 0, x = 0, y = 0, primero = true;
+    const o0 = aplicar(ctxCoord.mLienzo, { x: 0, y: 0 });
+    const leer = () => { i = saltar(s, i); const p = parEn(s, i); if (!p) throw new Error(`Cálculo de coordenadas no soportado: ${expr}`); i = p.fin; return coord(p.txt); };
+    let suelta = 0; // suma de factores: la parte de traslación se descuenta para que sumar vectores funcione con shift
     while (i < s.length) {
       i = saltar(s, i);
-      if (s[i] === '+') { signo = 1; i++; continue; }
-      if (s[i] === '-') { signo = -1; i++; continue; }
+      if (i >= s.length) break;
+      let signo = 1;
+      if (s[i] === '+') { i++; i = saltar(s, i); } else if (s[i] === '-') { signo = -1; i++; i = saltar(s, i); } else if (!primero) throw new Error(`Cálculo de coordenadas no soportado: ${expr}`);
+      primero = false;
       let f = 1;
-      const mf = /^([\d.]+)\s*\*?\s*(?=\()/.exec(s.slice(i));
-      if (mf) { f = parseFloat(mf[1]); i += mf[0].length; }
-      const p = parEn(s, i);
-      if (!p) throw new Error(`Cálculo de coordenadas no soportado: ${expr}`);
-      const c = coord(p.txt);
-      x += signo * f * c.x; y += signo * f * c.y; i = p.fin; signo = 1;
+      if (s[i] === '(') { const g = parEn(s, i), k = g ? saltar(s, g.fin) : 0; if (g && s[k] === '*') { f = numero(g.txt); i = k + 1; } }
+      else {
+        // factor: «2*», «{sqrt(2)}*», «sin(30)*», «0.5»; acaba en el primer paréntesis que no es de una función
+        let j = i;
+        while (j < s.length && s[j] !== '(') { if (s[j] === '{') { const g = grupoEn(s, j); j = g ? g.fin : s.length; continue; } if (/[a-zA-Z]/.test(s[j]) && /^[a-zA-Z0-9]+\(/.test(s.slice(j))) { j = s.indexOf('(', j); const g = parEn(s, j); j = g ? g.fin : s.length; continue; } j++; }
+        f = numero(s.slice(i, j).trim().replace(/\*$/, '')); i = j;
+      }
+      let c = leer();
+      // modificadores: !número!ángulo:(b) · !medida!(b) · !(proyección)!(b)
+      for (;;) {
+        i = saltar(s, i);
+        if (s[i] !== '!') break;
+        i = saltar(s, i + 1);
+        const pr = s[i] === '(' ? parEn(s, i) : null;
+        if (pr && s[saltar(s, pr.fin)] === '!' && !/^[-+*/\d.() ]*$/.test(pr.txt)) {
+          const p = coord(pr.txt); i = saltar(s, pr.fin) + 1;
+          const { b } = destinoMod();
+          const dx = b.x - c.x, dy = b.y - c.y, L2 = dx * dx + dy * dy || 1, t = ((p.x - c.x) * dx + (p.y - c.y) * dy) / L2;
+          c = { x: c.x + dx * t, y: c.y + dy * t }; continue;
+        }
+        let j = i, d = 0; while (j < s.length && !(s[j] === '!' && d === 0 && s[j + 1] !== '=')) { if ('({'.includes(s[j])) d++; else if (')}'.includes(s[j])) d--; j++; }
+        const m = evaluar(s.slice(i, j)); i = j + 1;
+        const { b, ang } = destinoMod();
+        const v = rota({ x: b.x - c.x, y: b.y - c.y }, ang), L = Math.hypot(v.x, v.y) || 1;
+        const esc = m.dim ? m.v * escalaDe(ctxCoord.mLienzo) / L : m.v;
+        c = { x: c.x + v.x * esc, y: c.y + v.y * esc };
+      }
+      x += signo * f * c.x; y += signo * f * c.y; suelta += signo * f;
     }
-    return { x, y };
+    return { x: x - (suelta - 1) * o0.x, y: y - (suelta - 1) * o0.y };
+    function destinoMod() {
+      i = saltar(s, i);
+      let ang = 0;
+      if (s[i] !== '(' ) { let j = i, d = 0; while (j < s.length && !(s[j] === ':' && d === 0)) { if (s[j] === '(') d++; else if (s[j] === ')') d--; j++; } ang = numero(s.slice(i, j)); i = j + 1; }
+      return { b: leer(), ang };
+    }
+  }
+  const escalaDe = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+  function intersecciones(est, v) {
+    const o = {};
+    for (const x of dividirComas(v)) { const k = igualEn(x); if (k > 0) o[x.slice(0, k).trim()] = sinLlaves(x.slice(k + 1).trim()); }
+    const m = /^([\s\S]+?)\s+and\s+([\s\S]+)$/.exec(o.of || '');
+    if (!m) throw new Error('name intersections sin «of=a and b»');
+    const [a, b] = [m[1].trim(), m[2].trim()].map((n) => { const c = caminosNombrados.get(n); if (!c) aviso(`No existe el camino «${n}» (name path)`); return c; });
+    if (!a || !b) return;
+    let pts = cortes(a, b);
+    if (o['sort by'] && o['sort by'].trim() === m[2].trim()) pts = cortes(b, a);
+    const pre = o.name || 'intersection';
+    pts.forEach((p, k) => nodos.set(`${pre}-${k + 1}`, { x: p.x, y: p.y, w: 0, h: 0, forma: 'coordinate' }));
+    if (o.by) dividirComas(o.by).forEach((n, k) => { const nom = n.replace(/^\[[^\]]*\]/, '').trim(); if (pts[k]) nodos.set(nom, { x: pts[k].x, y: pts[k].y, w: 0, h: 0, forma: 'coordinate' }); });
+    if (o.total) macros.set(o.total.replace(/^\\/, ''), String(pts.length));
+    if (!pts.length) aviso(`Los caminos «${m[1].trim()}» y «${m[2].trim()}» no se cortan`);
   }
 
   // ── nodos ──
-  function crearNodo(estBase, opcTxt, nombre, texto, en) {
-    const est = estiloDe({ ...estBase, sombreado: null, patron: null, patronColor: null, doble: null, decorar: false, post: null }, (estilos.get('every node') || '') + ',' + (opcTxt || ''), 'nodo');
-    const html = htmlDeTexto(texto);
-    let w, h, geo = null;
-    if (est.forma === 'coordinate') { w = 0; h = 0; }
-    else {
-      const t = medirTxt(html, est.fuente, { negrita: est.negrita, ancho: est.anchoTexto || 0, mono: est.mono });
-      const tw = est.anchoTexto || t.w, th = Math.max(t.h, html ? 0 : 0);
-      w = tw + 2 * est.innerSep; h = th + 2 * est.innerSep;
+  /** Reposo del estilo de un nodo: hereda color, letra y grosor del camino, pero no sus rellenos ni decoraciones. */
+  const baseNodo = (e) => ({ ...e, sombreado: null, patron: null, patronColor: null, doble: null, decorar: false, acciones: null, dash: e.dash, forma: e.formaNodo || 'rectangle', dibujaNodo: false, rellenaNodo: null, rellenar: null, rellenoExplicito: false, redondeo: e.redondeoNodo || 0, giro: 0, escala: e.escala || 1, flechaI: null, flechaF: null, sombra: null, sombraRelleno: false, matNodo: false });
+  function crearNodo(estBase, opcTxt, nombre, texto, en, extra = {}) {
+    const previa = cada('every node');
+    const est = estiloDe(baseNodo(estBase), previa + (opcTxt || ''), 'nodo');
+    if (/^(circle|rectangle|ellipse|diamond)$/.test(est.forma) && estilos.has(`every ${est.forma} node`)) aplicarOpciones(est, cada(`every ${est.forma} node`), 'nodo');
+    Object.assign(est, extra);
+    nombre = nombre || est.nombre;
+    if (est.contenido != null && !texto) texto = est.contenido;
+    if (est.en != null) { const prev = ctxCoord; ctxCoord = ctxDe(estBase); try { en = coord(est.en); } finally { ctxCoord = prev; } }
+    let esc = est.escala;
+    if (est.girarCon) { const m = est.mLienzo; esc *= escalaDe(m); est.giro += Math.atan2(m[1], m[0]) / RAD; }
+    if (esc !== 1) for (const k of ['fuente', 'innerSep', 'innerY', 'minW', 'minH', 'anchoTexto']) est[k] *= esc;
+    if (est.matrizNodos) return matriz(est, estBase, nombre, texto, en);
+    let w = 0, h = 0, geo = null, tw = 0, th = 0, t = null, dyT = 0, dxT = 0, cil = null;
+    const isx = est.innerSep, isy = est.innerY;
+    if (est.fit != null) {
+      let c = null;
+      const prev = ctxCoord; ctxCoord = ctxDe(estBase);
+      try {
+        for (let i = 0; i < est.fit.length;) {
+          i = saltar(est.fit, i); const p = parEn(est.fit, i); if (!p) { i++; continue; } i = p.fin;
+          const q = coord(p.txt), n = q.nodo, hw = n ? n.w / 2 : 0, hh = n ? n.h / 2 : 0;
+          c = c ? { x0: Math.min(c.x0, q.x - hw), y0: Math.min(c.y0, q.y - hh), x1: Math.max(c.x1, q.x + hw), y1: Math.max(c.y1, q.y + hh) } : { x0: q.x - hw, y0: q.y - hh, x1: q.x + hw, y1: q.y + hh };
+        }
+      } finally { ctxCoord = prev; }
+      if (c) { en = { x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }; tw = c.x1 - c.x0; th = c.y1 - c.y0; est.ancla = 'center'; est.de = null; est.desplazar = null; }
+    }
+    if (est.forma !== 'coordinate') {
+      t = componerTexto(String(texto ?? '').trim(), est);
+      if (est.altoTxt != null) t = { ...t, alto: est.altoTxt * esc };
+      if (est.profTxt != null) t = { ...t, prof: est.profTxt * esc };
+      if (est.fit == null) { tw = t.w; th = t.alto + t.prof; }
+      w = tw + 2 * isx; h = th + 2 * isy;
       if (est.forma === 'circle') { const d = Math.hypot(w, h); w = h = Math.max(d, est.minW, est.minH); }
       else if (est.forma === 'ellipse') { w *= Math.SQRT2; h *= Math.SQRT2; }
-      else if (est.forma === 'diamond') { const a = est.aspecto || 1; const H = tw / (2 * a) + th / 2 + est.innerSep; w = 2 * a * H; h = 2 * H; }
-      if (FORMAS_POLI.has(est.forma)) { geo = geometriaForma(est, tw, th); w = geo.w; h = geo.h; }
-      else { w = Math.max(w, est.minW); h = Math.max(h, est.minH); }
+      else if (est.forma === 'diamond') { const a = est.aspecto || 1; const H = tw / (2 * a) + th / 2 + Math.max(isx / a, isy); w = 2 * a * H; h = 2 * H; if (est.minW > w) { h *= est.minW / w; w = est.minW; } if (est.minH > h) { w *= est.minH / h; h = est.minH; } }
+      else if (est.forma === 'cylinder') {
+        // tapa elíptica: con «shape border rotate=90» (lo normal en depósitos) queda de pie
+        const pie = Math.round((est.girarBorde || 0) / 90) % 2 !== 0, asp = est.aspecto || 1;
+        const ancho = Math.max(pie ? w : h, est.minW), ry = Math.min(asp * (pie ? w : h) / 2, ancho / 2);
+        const largo = Math.max((pie ? h : w) + 3 * ry, est.minH); // «minimum height» es siempre el largo del cilindro
+        cil = { pie, ry, inv: ((est.girarBorde || 0) % 360 + 360) % 360 >= 180 };
+        w = pie ? ancho : largo; h = pie ? largo : ancho; if (pie) dyT = -ry / 2; else dxT = -ry / 2;
+      }
+      if (FORMAS_POLI.has(est.forma)) { geo = geometriaForma(est, tw, th); w = geo.w; h = geo.h; if (est.forma === 'isosceles triangle') { const c = geo.anclas; dxT = 0; void c; } }
+      else if (est.forma !== 'cylinder') { w = Math.max(w, est.minW); h = Math.max(h, est.minH); }
     }
     let p = en || { x: 0, y: 0 };
     let ancla = est.ancla || 'center';
+    const F = Math.SQRT1_2;
     if (est.de) {
-      const ref = nodos.get(est.de.nodo.replace(/\..*$/, '').trim());
-      if (!ref) throw new Error(`No existe el nodo «${est.de.nodo}»`);
-      const dir = DIRECCION[est.de.dir];
+      const q = coordRef(est.de.nodo), dir = DIRECCION[est.de.dir];
       const dist = est.de.dist || est.nodeDistance;
-      const dx = dist[0], dy = dist.length > 1 ? dist[1] : dist[0];
-      const desde = anclaje(ref, ref.forma === 'coordinate' ? 'center' : (OPUESTA[est.de.dir] ? oposicion(OPUESTA[est.de.dir]) : 'center'));
-      p = { x: desde.x + dir[0] * (dir[1] ? dx : dx), y: desde.y + dir[1] * (dir[0] ? dy : dy) };
-      if (!dir[0]) p.x = desde.x; if (!dir[1]) p.y = desde.y;
+      const diag = dir[0] && dir[1], unica = dist.length === 1;
+      const dy = dist[0] * (diag && unica && !est.enRejilla ? F : 1), dx = (unica ? dist[0] : dist[1]) * (diag && unica && !est.enRejilla ? F : 1);
+      const ref = q.nodo;
+      const desde = !ref || est.enRejilla ? q : anclaje(ref, ref.forma === 'coordinate' ? 'center' : oposicion(OPUESTA[est.de.dir]));
+      p = { x: dir[0] ? desde.x + dir[0] * dx : desde.x, y: dir[1] ? desde.y + dir[1] * dy : desde.y };
+      if (est.enRejilla) ancla = 'center';
     } else if (est.deDeprecado) {
-      const ref = nodos.get(est.deDeprecado.nodo.trim());
-      if (ref) { const dir = DIRECCION[est.deDeprecado.dir]; p = { x: ref.x + dir[0] * est.nodeDistance[0], y: ref.y + dir[1] * est.nodeDistance[1] }; }
+      const q = coordRef(est.deDeprecado.nodo), dir = DIRECCION[est.deDeprecado.dir], nd = est.nodeDistance, f = dir[0] && dir[1] ? F : 1;
+      p = { x: q.x + dir[0] * (nd[1] ?? nd[0]) * f, y: q.y + dir[1] * nd[0] * f };
     }
-    const girar = (v) => { if (!est.giro) return v; const a = est.giro * RAD; return { x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) }; };
-    if (est.desplazar) { const d = DIRECCION[est.desplazar.dir]; const n = Math.hypot(d[0], d[1]); const v = girar({ x: d[0] / n * est.desplazar.d, y: d[1] / n * est.desplazar.d }); p = { x: p.x + v.x, y: p.y + v.y }; }
+    if (est.desplazar) { const d = DIRECCION[est.desplazar.dir], n = Math.hypot(d[0], d[1]); const v = rota({ x: d[0] / n * est.desplazar.d, y: d[1] / n * est.desplazar.d }, est.giro); p = { x: p.x + v.x, y: p.y + v.y }; }
     // xshift/yshift propios del nodo (la posición ya trae las transformaciones del camino o del scope)
-    p = { x: p.x + est.matriz[4] - estBase.matriz[4], y: p.y + est.matriz[5] - estBase.matriz[5] };
+    p = { x: p.x + est.mLienzo[4] - estBase.mLienzo[4], y: p.y + est.mLienzo[5] - estBase.mLienzo[5] };
+    const os = est.forma === 'coordinate' ? 0 : est.outerSep != null ? est.outerSep : est.lw / 2;
+    const n = { x: p.x, y: p.y, w, h, os, forma: est.forma, poly: geo ? geo.poly : null, anclas: geo ? geo.anclas : null, giro: est.giro || 0, tw, fuente: est.fuente, base: t ? (th / 2 - t.alto) * (est.fit == null ? 1 : 0) + dyT : 0 };
     // el ancla elegida queda en p: el centro se desplaza
-    const temporal = { x: 0, y: 0, w, h, forma: est.forma === 'coordinate' ? 'coordinate' : est.forma, poly: geo ? geo.poly : null, anclas: geo ? geo.anclas : null };
-    const off = girar(ANCLAS[ancla] || /^-?[\d.]+$/.test(ancla) || (temporal.anclas && temporal.anclas[ancla]) ? anclaje(temporal, ancla) : { x: 0, y: 0 });
-    const n = { x: p.x - off.x, y: p.y - off.y, w, h, forma: temporal.forma, est, html, poly: temporal.poly, anclas: temporal.anclas, giro: est.giro || 0 };
+    let off;
+    try { off = rota(anclaRel(n, ancla), n.giro); } catch (e) { aviso(e.message); off = { x: 0, y: 0 }; }
+    n.x -= off.x; n.y -= off.y;
     if (nombre) nodos.set(nombre, n);
-    if (est.forma !== 'coordinate') elementos.push({ k: 'nodo', ...n, est: resumenEst(est) });
+    if (est.alias) nodos.set(est.alias, n);
+    if (est.forma !== 'coordinate') {
+      if (est.forma === 'ground') { const q = p; for (const [k, l] of [[0, 8], [3, 5], [6, 2]]) trazo([['M', { x: q.x - l, y: q.y - 10 - k }], ['L', { x: q.x + l, y: q.y - 10 - k }]], est); trazo([['M', q], ['L', { x: q.x, y: q.y - 10 }]], est); }
+      const el = { k: 'nodo', ...n, cil, tdx: dxT, tdy: dyT, html: t.html ?? null, texto: t.vacio ? null : t, th, est: resumenEst(est) };
+      if (est.fondo) elementos.splice(0, 0, el); else elementos.push(el);
+    }
     for (const lab of est.etiquetas) etiqueta(n, lab, estBase);
+    for (const lab of est.pines) etiqueta(n, lab, estBase, true);
     for (const c of est.citas || []) {
       // librería quotes en un nodo: equivale a label
       let pos = 'above', resto = c.opc || '';
-      const mp = /(?:^|,)\s*((?:above|below)(?: (?:left|right))?|left|right)\s*(?=,|$)/.exec(resto);
+      const mp = /(?:^|,)\s*((?:above|below)(?: (?:left|right))?|left|right|center)\s*(?=,|$)/.exec(resto);
       if (mp) { pos = mp[1]; resto = resto.replace(mp[0], ''); }
       etiqueta(n, `[${resto.replace(/^,|,$/g, '')}]${pos}:{${c.texto}}`, estBase);
     }
     return n;
   }
+  function coordRef(t) { const q = nodos.get(t) || null; if (q) return { x: q.x, y: q.y, nodo: q }; const prev = ctxCoord; try { return coord(t); } finally { ctxCoord = prev; } }
+  const trazo = (segs, est) => elementos.push({ k: 'camino', segs, est: resumenCamino({ ...est, rellenar: null, patron: null, sombreado: null, dibujar: Array.isArray(est.dibujar) ? est.dibujar : 'actual', flechaI: null, flechaF: null }, 'draw'), flechas: false });
   const oposicion = (a) => ({ south: 'north', north: 'south', east: 'west', west: 'east', 'south east': 'north west', 'south west': 'north east', 'north east': 'south west', 'north west': 'south east' }[a] || 'center');
-  function etiqueta(n, lab, estBase) {
+  function etiqueta(n, lab, estBase, pin = false) {
     let txt = lab.trim(), opc = '';
-    const o = opcEn(txt, 0); if (o) { opc = o.txt; txt = txt.slice(o.fin); }
-    const m = /^([a-z ]+|-?[\d.]+):([\s\S]*)$/.exec(txt);
-    const pos = m ? m[1].trim() : 'above', texto = (m ? m[2] : txt).replace(/^\{([\s\S]*)\}$/, '$1');
-    let ang = { above: 90, below: 270, left: 180, right: 0, 'above left': 135, 'above right': 45, 'below left': 225, 'below right': 315 }[pos];
-    if (ang == null) ang = Number(pos) || 90;
-    const b = n.forma === 'coordinate' ? { x: n.x, y: n.y } : borde(n, ang);
-    const dirs = [[0, 'west'], [45, 'south west'], [90, 'south'], [135, 'south east'], [180, 'east'], [225, 'north east'], [270, 'north'], [315, 'north west'], [360, 'west']];
-    const a2 = ((ang % 360) + 360) % 360;
-    const anc = dirs.reduce((x, y) => (Math.abs(y[0] - a2) < Math.abs(x[0] - a2) ? y : x))[1];
-    crearNodo({ ...estBase, ancla: null, de: null, desplazar: null, etiquetas: [], citas: [], giro: 0, matriz: ID, mLienzo: ID, ex: { x: 1, y: 0 }, ey: { x: 0, y: 1 } }, `anchor=${anc},${opc}`, null, texto, b);
+    const o = opcEn(txt, 0); if (o) { opc = o.txt; txt = txt.slice(o.fin).trim(); }
+    const m = /^(\{?[a-z ]+\}?|\{?-?[\d.]+\}?)\s*:([\s\S]*)$/.exec(txt);
+    const pos = m ? m[1].replace(/[{}]/g, '').trim() : 'above', texto = sinLlaves((m ? m[2] : txt).trim());
+    let ang = { above: 90, below: 270, left: 180, right: 0, 'above left': 135, 'above right': 45, 'below left': 225, 'below right': 315, north: 90, south: 270, east: 0, west: 180, 'north east': 45, 'north west': 135, 'south east': 315, 'south west': 225 }[pos];
+    if (ang == null) ang = pos === 'center' ? null : (Number.isFinite(Number(pos)) ? Number(pos) : 90);
+    const b = ang == null || n.forma === 'coordinate' ? { x: n.x, y: n.y } : borde(n, ang);
+    const base = { ...estBase, ancla: null, de: null, desplazar: null, deDeprecado: null, etiquetas: [], pines: [], citas: [], giro: 0, mLienzo: ID, matriz: ID, ex: { x: 1, y: 0 }, ey: { x: 0, y: 1 }, mapa: null };
+    let q = b;
+    const dm = /(?:label|pin) distance\s*=\s*([^,]+)/.exec(opc), d = dm ? longitud(dm[1], 1) : pin ? 12.9 : 0;
+    if (ang != null && d) q = { x: b.x + d * Math.cos(ang * RAD), y: b.y + d * Math.sin(ang * RAD) };
+    if (pin) { const ep = estiloDe({ ...base, dibujar: 'actual' }, cada('every pin edge') + (/pin edge\s*=\s*\{([^}]*)\}/.exec(opc) || [])[1], 'camino'); elementos.push({ k: 'camino', segs: [['M', b], ['L', q]], est: resumenCamino({ ...ep, rellenar: null, patron: null }, 'draw'), flechas: true }); opc = opc.replace(/pin edge\s*=\s*\{[^}]*\}/, ''); }
+    crearNodo(base, `anchor=${ang == null ? 'center' : anclaHacia(ang)},${cada(pin ? 'every pin' : 'every label')}${opc}`, null, texto, q);
   }
   const resumenEst = (e) => ({
-    dibujar: e.dibujaNodo ? colorFinal(e.dibujar, e) : null, rellenar: e.rellenaNodo ? colorFinal(e.rellenaNodo, e) : (e.sombreado ? COLORES.lightgray : null),
-    texto: e.texto || e.color, lw: e.lw, dash: e.dash, opacDib: e.opac * e.opacDib, opacRel: e.opac * e.opacRel, opacTxt: e.opac * e.opacTxt,
+    dibujar: e.dibujaNodo && e.dibujar !== 'ninguno' ? colorFinal(e.dibujar, e) : null, rellenar: e.rellenaNodo ? colorFinal(e.rellenaNodo, e) : (e.sombreado ? COLORES.lightgray : null),
+    texto: e.texto || e.color, lw: e.lw, dash: e.dash, opacDib: e.opac * e.opacDib, opacRel: e.opac * e.opacRel, opacTxt: e.opac * (e.opacTxt ?? e.opacRel),
     redondeo: e.redondeo, fuente: e.fuente, negrita: e.negrita, cursiva: e.cursiva, mono: e.mono, sans: e.sans, alinear: e.alinear, anchoTexto: e.anchoTexto,
-    sombreado: e.sombreado, patron: e.patron, patronColor: e.patronColor || null, clips: e.clips || [], doble: e.doble, dobleDist: e.dobleDist,
+    sombreado: e.sombreado, patron: e.patron, patronColor: e.patronColor || null, clips: e.clips || [], doble: e.doble, dobleDist: e.dobleDist, sombra: e.sombra, cap: e.cap, join: e.join,
   });
-
   /** Ancla que deja un nodo del lado `ang` (grados) de un punto. */
   function anclaHacia(ang) {
     const dirs = [[0, 'west'], [45, 'south west'], [90, 'south'], [135, 'south east'], [180, 'east'], [225, 'north east'], [270, 'north'], [315, 'north west'], [360, 'west']];
     const a2 = ((ang % 360) + 360) % 360;
     return dirs.reduce((x, y) => (Math.abs(y[0] - a2) < Math.abs(x[0] - a2) ? y : x))[1];
   }
+
+  // ── matrices (\matrix, matrix of nodes) ──
+  const moverSegs = (segs, v) => segs.map((sg) => [sg[0], ...sg.slice(1).map((p) => ({ x: p.x + v.x, y: p.y + v.y }))]);
+  function moverElementos(lista, v) {
+    for (const el of lista) { if (el.k === 'nodo') { el.x += v.x; el.y += v.y; } else if (el.segs) el.segs = moverSegs(el.segs, v); if (el.puntasFijas) el.puntasFijas = el.puntasFijas.map((p) => ({ ...p, segs: moverSegs(p.segs, v) })); }
+  }
+  function partirNivel(t, sep) { // por «\\» o «&» de nivel superior
+    const out = []; let d = 0, ini = 0;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (c === '\\') { if (sep === '\\' && t[i + 1] === '\\' && d === 0) { out.push(t.slice(ini, i)); i++; ini = i + 1; const o = opcEn(t, ini); if (o) { ini = o.fin; i = ini - 1; } continue; } i++; continue; }
+      if ('{['.includes(c)) d++; else if ('}]'.includes(c)) d--; else if (sep === '&' && c === '&' && d === 0) { out.push(t.slice(ini, i)); ini = i + 1; }
+    }
+    out.push(t.slice(ini));
+    return out;
+  }
+  function matriz(est, estBase, nombre, texto, en) {
+    const filas = partirNivel(texto, '\\').map((f) => partirNivel(f, '&')).filter((f, k, a) => k < a.length - 1 || f.some((c) => c.trim()));
+    const libre = est.matrizNodos === 'libre';
+    const nodosDe = (n) => { const t = cada(n); return t ? estiloDe({ ...est, estNodos: '' }, t, 'nodo').estNodos || t : ''; }; // «row 1/.style={nodes={…}}»
+    const limpio = { ...estBase, mLienzo: ID, matriz: ID, ancla: null, de: null, desplazar: null, deDeprecado: null, etiquetas: [], pines: [], citas: [], fuente: est.fuente, color: est.color, texto: est.texto, dibujar: null, ex: est.ex, ey: est.ey };
+    const celdas = [], anchoI = [], anchoD = [], alto = [], prof = [];
+    const base0 = elementos.length;
+    filas.forEach((f, r) => f.forEach((c, k) => {
+      const ini = elementos.length, antes = new Set(nodos.keys());
+      let t = c.trim(), op = '';
+      const mo = /^\|\s*(?:\[([\s\S]*?)\])?\s*(?:\(([^)]*)\))?\s*\|/.exec(t); let nom = null;
+      if (mo) { op = mo[1] || ''; nom = mo[2] || null; t = t.slice(mo[0].length).trim(); }
+      if (libre || /^\\(node|draw|fill|path|filldraw|coordinate)\b/.test(t)) ejecutar(t, { ...limpio }, 1);
+      else if (t !== '' || mo) {
+        const n = crearNodo(limpio, `anchor=base,${est.estNodos},${nodosDe(`row ${r + 1}`)},${nodosDe(`column ${k + 1}`)},${op}`, `${nombre || 'm'}-${r + 1}-${k + 1}`, t, { x: 0, y: 0 }, est.matrizNodos === 'mate' ? { matNodo: true } : {});
+        if (nom) nodos.set(nom, n);
+      }
+      const nuevos = elementos.slice(ini), cj = cajaDe(nuevos) || { x0: 0, y0: 0, x1: 0, y1: 0 };
+      const centro = libre ? 0 : (cj.x0 + cj.x1) / 2;
+      celdas.push({ r, k, nuevos, propios: [...nodos.keys()].filter((q) => !antes.has(q) || nuevos.some((e) => e === nodos.get(q))), centro });
+      anchoI[k] = Math.max(anchoI[k] || 0, centro - cj.x0); anchoD[k] = Math.max(anchoD[k] || 0, cj.x1 - centro);
+      alto[r] = Math.max(alto[r] || 0, cj.y1); prof[r] = Math.max(prof[r] || 0, -cj.y0);
+    }));
+    const X = [], Y = []; let x = 0, y = 0;
+    anchoI.forEach((a, k) => { x += k ? est.sepCol + a : a; X[k] = x; x += anchoD[k]; });
+    alto.forEach((a, r) => { y -= r ? est.sepFila + a : a; Y[r] = y; y -= prof[r]; });
+    const tw = x, th = -y, w = Math.max(tw + 2 * est.innerSep, est.minW), h = Math.max(th + 2 * est.innerY, est.minH);
+    const n = { x: 0, y: 0, w, h, os: est.lw / 2, forma: 'rectangle', giro: 0, tw, fuente: est.fuente, base: 0 };
+    let p = en || { x: 0, y: 0 };
+    if (est.de) { const q = coordRef(est.de.nodo), dir = DIRECCION[est.de.dir], ds = est.de.dist || est.nodeDistance, desde = q.nodo ? anclaje(q.nodo, oposicion(OPUESTA[est.de.dir])) : q; p = { x: desde.x + dir[0] * (ds[1] ?? ds[0]), y: desde.y + dir[1] * ds[0] }; }
+    const off = anclaRel(n, est.ancla || 'center');
+    n.x = p.x - off.x; n.y = p.y - off.y;
+    const hechos = new Set();
+    for (const c of celdas) {
+      const v = { x: n.x - tw / 2 + X[c.k] - c.centro, y: n.y + th / 2 + Y[c.r] };
+      moverElementos(c.nuevos, v);
+      for (const q of c.propios) { const nn = nodos.get(q); if (nn && !hechos.has(nn)) { hechos.add(nn); if (!c.nuevos.includes(nn)) { nn.x += v.x; nn.y += v.y; } } }
+    }
+    if (nombre) nodos.set(nombre, n);
+    elementos.splice(base0, 0, { k: 'nodo', ...n, tdx: 0, tdy: 0, html: null, texto: null, th, est: resumenEst(est) });
+    const X0 = n.x - w / 2, X1 = n.x + w / 2, T = n.y + h / 2, B = n.y - h / 2;
+    for (const [d, xx, s] of [[est.delimI, X0, -1], [est.delimD, X1, 1]]) {
+      if (!d || d === '.') continue;
+      const q = 4, P = (a, b) => ({ x: xx + s * a, y: b });
+      let segs;
+      if (/^[[\]]$/.test(d)) segs = [['M', P(-1, T)], ['L', P(2, T)], ['L', P(2, B)], ['L', P(-1, B)]];
+      else if (d === '|' || d === 'vert') segs = [['M', P(1, T)], ['L', P(1, B)]];
+      else if (/^(\{|\}|lbrace|rbrace)$/.test(d)) { const [a, b] = s < 0 ? [P(0, B), P(0, T)] : [P(0, T), P(0, B)]; segs = llave(a, b, { a: 5 }); }
+      else segs = [['M', P(0, T)], ['C', P(q + 1, T - h * 0.25), P(q + 1, B + h * 0.25), P(0, B)]];
+      trazo(segs, { ...est, dibujar: 'actual', lw: 0.6 });
+    }
+    return n;
+  }
+
   let contClip = 0, ultimoClip = null;
   /** Estilo tdplot_main_coords de tikz-3dplot (ángulos θ y φ en grados). */
+  let tdBase = null;
   function definirTdplot(thG, phG) {
     const th = thG * RAD, ph = phG * RAD;
-    const f = (v) => +v.toFixed(6);
-    estilos.set('tdplot_main_coords', `x={(${f(Math.cos(ph))}cm,${f(-Math.cos(th) * Math.sin(ph))}cm)},y={(${f(Math.sin(ph))}cm,${f(Math.cos(th) * Math.cos(ph))}cm)},z={(0cm,${f(Math.sin(th))}cm)}`);
+    tdBase = [[Math.cos(ph), -Math.cos(th) * Math.sin(ph)], [Math.sin(ph), Math.cos(th) * Math.cos(ph)], [0, Math.sin(th)]];
+    estiloEjes('tdplot_main_coords', tdBase); estiloEjes('tdplot_rotated_coords', tdBase);
   }
+  function estiloEjes(nombre, M) { const f = (v) => +v.toFixed(6); estilos.set(nombre, ['x', 'y', 'z'].map((e, k) => `${e}={(${f(M[k][0])}cm,${f(M[k][1])}cm)}`).join(',')); }
 
   // ── decorations ──
   function decorarSegs(segs, d) {
@@ -1043,48 +1541,58 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
       const p0 = tramos[0].pts[0], ult = tramos[tramos.length - 1].pts;
       return llave(p0, ult[ult.length - 1], d);
     }
-    if (!['coil', 'zigzag', 'snake', 'bumps', 'saw', 'random steps', 'waves'].includes(d.nombre)) {
-      if (!['lineto', 'curveto'].includes(d.nombre)) aviso(`La decoración «${d.nombre}» no se muestra en la vista previa`);
-      return segs;
+    if (!DECOR_PATH.has(d.nombre)) {
+      if (!['lineto', 'curveto', 'moveto'].includes(d.nombre)) aviso(`La decoración «${d.nombre}» no se dibuja`);
+      return d.nombre === 'moveto' ? [] : segs;
     }
     const out = [];
     for (const t of tramos) {
-      const pts = decorarPolilinea(t.pts, d);
+      if (['border', 'ticks', 'crosses', 'expanding waves'].includes(d.nombre)) { out.push(...trazosSueltos(t.pts, d)); continue; }
+      let pts = decorarPolilinea(t.pts, d);
+      if (d.elevar) { const { en } = recorrido(t.pts), q = en(0), s = d.espejo ? -1 : 1; pts = pts.map((p) => ({ x: p.x - q.uy * d.elevar * s, y: p.y + q.ux * d.elevar * s })); }
       out.push(['M', pts[0]], ...pts.slice(1).map((p) => ['L', p]));
     }
     return out;
   }
-  function elementosMarcas(segs, d, est) {
-    const pts = aplanar(segs).flatMap((t) => t.pts);
-    if (pts.length < 2) return [];
+  /** Marcas sobre el camino (markings): dibuja \arrow y ejecuta cualquier otro código en el sistema local de la marca. */
+  function dibujarMarcas(segs, d, est, prof) {
+    const pts = aplanar(segs, 32).flatMap((t) => t.pts);
+    if (pts.length < 2) return;
     const { L, en } = recorrido(pts);
-    const out = [];
     for (const mk of d.marcas || []) {
       for (const pos of mk.posiciones) {
         let sPos = pos.dim ? (pos.v < 0 ? L + pos.v : pos.v) : (pos.v < 0 ? L * (1 + pos.v) : pos.v * L);
         sPos = Math.max(0, Math.min(L, sPos));
         const q = en(sPos);
-        for (const m of mk.cont.matchAll(/\\arrow(reversed)?\s*(?:\[([^\]]*)\])?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
-          const e2 = m[2] ? estiloDe(est, m[2]) : est;
-          const spec = tipoPunta(m[3], est.tipoFlecha) || { t: 'to' };
-          const sg = m[1] ? -1 : 1;
-          const a = { x: q.x - q.ux * 0.02 * sg, y: q.y - q.uy * 0.02 * sg };
-          const color = e2.dibujar && e2.dibujar !== 'actual' && e2.dibujar !== 'ninguno' ? e2.dibujar : e2.color;
-          out.push({ k: 'camino', segs: [['M', a], ['L', { x: q.x, y: q.y }]], est: { ...resumenCamino({ ...e2, dibujar: color, flechaI: null, flechaF: spec, dash: null, doble: null, patron: null, sombreado: null }, 'draw'), sinTrazo: true }, flechas: true });
+        const resto = mk.cont.replace(/\\arrow(reversed)?\s*(?:\[([^\]]*)\])?\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*;?/g, (_, rev, op, cuerpo) => {
+          const mo = /^\s*\[([\s\S]*?)\]\s*([\s\S]+)$/.exec(cuerpo); // \arrow{[red]>}
+          if (mo && !op) { op = mo[1]; cuerpo = mo[2]; }
+          const e2 = op ? estiloDe(est, op) : est;
+          const spec = { ...(punta(puntaDe(cuerpo, est.tipoFlecha, false), est) || est.tipoFlecha) };
+          const sg = rev ? -1 : 1, { puntas: pu } = colocarPuntas(spec, q, q.ux * sg, q.uy * sg, e2.lw);
+          const color = Array.isArray(e2.dibujar) ? e2.dibujar : e2.color;
+          elementos.push({ k: 'camino', segs: [['M', { x: q.x, y: q.y }]], est: { ...resumenCamino({ ...e2, dibujar: color, flechaI: null, flechaF: spec, dash: null, doble: null, patron: null, sombreado: null, rellenar: null }, 'draw'), sinTrazo: true }, flechas: false, puntasFijas: pu });
+          return '';
+        }).trim();
+        if (resto && /\\[a-zA-Z]/.test(resto)) {
+          ejecutar(resto, { ...est, mLienzo: [q.ux, q.uy, -q.uy, q.ux, q.x, q.y], matriz: [q.ux, q.uy, -q.uy, q.ux, q.x, q.y], ex: { x: 1, y: 0 }, ey: { x: 0, y: 1 }, decorar: false, acciones: null, flechaI: null, flechaF: null, rellenar: null, citas: [], mapa: null }, prof + 1);
         }
-        for (const m of mk.cont.matchAll(/\\node\s*((?:\[[^\]]*\])?)\s*(?:\(([^)]*)\))?\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
-          crearNodo({ ...est, citas: [] }, (m[1] || '').replace(/^\[|\]$/g, ''), m[2] ? m[2].trim() : null, m[3], { x: q.x, y: q.y });
-        }
-        if (/\\(draw|fill|filldraw|path)\b/.test(mk.cont)) aviso('Dentro de «markings» solo se muestran \\arrow y \\node');
       }
     }
-    return out;
   }
 
-  // ── angles y quotes: pic {angle = A--B--C} · pic {right angle = A--B--C} ──
-  function dibujarPic(estBase, opc, cuerpo) {
-    const m = /^\s*(right angle|angle)\s*=\s*([\s\S]+?)\s*--\s*([\s\S]+?)\s*--\s*([\s\S]+?)\s*$/.exec(cuerpo);
-    if (!m) throw new Error(`\\pic «${cuerpo.trim().slice(0, 30)}» no se muestra en la vista previa`);
+  // ── \pic: angle, right angle y los propios (nombre/.pic={…}) ──
+  function dibujarPic(estBase, opc, cuerpo, en = null) {
+    const m = /^\s*(right angle|angle)\s*(?:=\s*([\s\S]+?)\s*--\s*([\s\S]+?)\s*--\s*([\s\S]+?))?\s*$/.exec(cuerpo);
+    if (!m) {
+      const mp = /^\s*([^={]+?)\s*(?:=\s*([\s\S]*))?$/.exec(cuerpo), nom = mp && mp[1];
+      if (!nom || !pics.has(nom)) throw new Error(`\\pic «${cuerpo.trim().slice(0, 30)}» no está definido`);
+      const est = estiloDe(estBase, opc, 'camino'), p = en || aplicar(estBase.mLienzo, { x: 0, y: 0 }), z = est.mLienzo;
+      const g = girarM(0); void g;
+      const e2 = { ...est, mLienzo: [z[0], z[1], z[2], z[3], p.x + z[4] - estBase.mLienzo[4], p.y + z[5] - estBase.mLienzo[5]] }; rehacerMatriz(e2);
+      ejecutar(pics.get(nom).replace(/#1/g, mp[2] || '').replace(/\\tikzpictext/g, (est.citas[0] || {}).texto || ''), e2, 2); return;
+    }
+    if (!m[2]) { m[2] = 'A'; m[3] = 'B'; m[4] = 'C'; }
     const sinPar = (t) => t.trim().replace(/^\(|\)$/g, '');
     const est = estiloDe(estBase, opc, 'camino');
     const prev = ctxCoord;
@@ -1092,68 +1600,61 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
     let A, B, C;
     try { A = coord(sinPar(m[2])); B = coord(sinPar(m[3])); C = coord(sinPar(m[4])); } finally { ctxCoord = prev; }
     const r = est.angRadio;
-    let a1 = Math.atan2(A.y - B.y, A.x - B.x) / RAD, a2 = Math.atan2(C.y - B.y, C.x - B.x) / RAD;
+    const a1 = Math.atan2(A.y - B.y, A.x - B.x) / RAD; let a2 = Math.atan2(C.y - B.y, C.x - B.x) / RAD;
     while (a2 < a1) a2 += 360;
     while (a2 - a1 > 360) a2 -= 360;
     const P = (ang, rr) => ({ x: B.x + rr * Math.cos(ang * RAD), y: B.y + rr * Math.sin(ang * RAD) });
     const dibuja = est.dibujar && est.dibujar !== 'ninguno';
-    let segs;
-    if (m[1] === 'right angle') {
-      const u = P(a1, r), w = P(a2, r);
-      const esq = { x: u.x + w.x - B.x, y: u.y + w.y - B.y };
-      segs = [['M', u], ['L', esq], ['L', w]];
-      if (est.rellenar) elementos.push({ k: 'camino', segs: [['M', B], ['L', u], ['L', esq], ['L', w], ['Z']], est: resumenCamino({ ...est, dibujar: 'ninguno' }, 'fill'), flechas: false });
-    } else {
-      const arcSegs = arco(B, r, r, a1, a2, ID);
-      segs = [['M', P(a1, r)], ...arcSegs];
-      if (est.rellenar) elementos.push({ k: 'camino', segs: [['M', B], ['L', P(a1, r)], ...arcSegs, ['Z']], est: resumenCamino({ ...est, dibujar: 'ninguno' }, 'fill'), flechas: false });
-    }
+    const recto = m[1] === 'right angle', r0 = r;
+    let segs, sector;
+    if (recto) {
+      const lado = r0 * Math.SQRT1_2, u = P(a1, lado), w = P(a2, lado), esq = { x: u.x + w.x - B.x, y: u.y + w.y - B.y };
+      segs = [['M', u], ['L', esq], ['L', w]]; sector = [['M', B], ['L', u], ['L', esq], ['L', w], ['Z']];
+    } else { const arcSegs = arco(B, r, r, a1, a2, ID); segs = [['M', P(a1, r)], ...arcSegs]; sector = [['M', B], ['L', P(a1, r)], ...arcSegs, ['Z']]; }
+    if (est.rellenar || est.sombreado) elementos.push({ k: 'camino', segs: sector, est: resumenCamino({ ...est, dibujar: 'ninguno' }, 'fill'), flechas: false });
     if (dibuja) elementos.push({ k: 'camino', segs, est: resumenCamino(est, 'draw'), flechas: true });
-    const medio = (a1 + a2) / 2;
-    for (const c of est.citas || []) {
-      const pos = P(medio, r * (m[1] === 'right angle' ? Math.SQRT2 : 1) * est.angExc);
-      crearNodo({ ...estBase, citas: [], etiquetas: [] }, `anchor=center,${c.opc}`, null, c.texto, pos);
-    }
+    for (const c of est.citas || []) crearNodo({ ...estBase, citas: [], etiquetas: [], color: est.color }, `anchor=center,${est.opcPic || ''},${c.opc}`, null, c.texto, P((a1 + a2) / 2, r * est.angExc));
+    if (recto && !(est.citas || []).length) { /* sin punto: como TikZ */ }
   }
 
   // ── caminos ──
-  function camino(cmd, resto, estBase) {
+  function camino(cmd, resto, estBase, prof = 0) {
     let i = 0;
-    const s = resto;
+    let s = resto;
     let est = { ...estBase };
+    const ep = cada('every path');
+    if (ep) est = estiloDe(est, ep, 'camino');
     const o0 = opcEn(s, saltar(s, 0));
-    if (o0) { est = estiloDe(estBase, o0.txt, 'camino'); i = o0.fin; }
+    if (o0) { ctxCoord = ctxDe(est); est = estiloDe(est, o0.txt, 'camino'); i = o0.fin; }
     const prevCtx = ctxCoord;
     const inicioCamino = elementos.length; // el camino se dibuja debajo de los nodos que crea
     ctxCoord = ctxDe(est);
     const segs = []; // comandos: ['M',p] ['L',p] ['C',c1,c2,p] ['Z']
-    let cur = null, ref = null, curNodo = null, ini = null, ultimo = null;
-    const pendientes = []; // nodos del camino: se colocan al final del segmento
-    const mover = (p) => { segs.push(['M', p]); ini = p; };
+    let cur = null, ref = null, curNodo = null, ini = null, relAcum = null;
+    const bordes = [];
+    const mover = (p) => { if (segs.length && segs[segs.length - 1][0] === 'M') segs.pop(); segs.push(['M', p]); ini = p; };
+    const aLocal = (p) => aplicar(invertir(est.mLienzo), p), aLienzo = (p) => aplicar(est.mLienzo, p);
+    const cuerpoDe = (n) => n && (n.w || n.h);
     const inicioDesde = (hacia) => {
       // si el punto actual es un nodo con tamaño, el trazo empieza en su borde (una coordenada no tiene borde)
-      if (curNodo && (curNodo.w || curNodo.h)) { const b = bordeHacia(curNodo, hacia); mover(b); return b; }
-      if (!segs.length) mover(cur);
-      return cur;
+      if (cuerpoDe(curNodo)) { const b = bordeHacia(curNodo, hacia); mover(b); return b; }
+      if (!segs.length || segs[segs.length - 1][0] === 'Z') mover(cur || aLienzo({ x: 0, y: 0 }));
+      return cur || aLienzo({ x: 0, y: 0 });
     };
-    const destino = (txt, desde) => {
+    const destino = (txt) => {
       let rel = 0, t = txt;
       if (t.startsWith('++')) { rel = 2; t = t.slice(2); } else if (t.startsWith('+')) { rel = 1; t = t.slice(1); }
       const pp = parEn(t, saltar(t, 0));
       const interior = pp ? pp.txt : t;
       if (rel) {
-        const v = coordRel(interior);
-        const p = { x: (ref || cur || { x: 0, y: 0 }).x + v.x, y: (ref || cur || { x: 0, y: 0 }).y + v.y };
-        return { p, rel };
+        const p0 = aLienzo({ x: 0, y: 0 }), o = ref || cur || p0, prevC = ctxCoord, mp = ctxCoord.mapa;
+        if (mp) ctxCoord = { ...ctxCoord, mapa: { x: (v) => mp.x(v) - mp.x(0), y: (v) => mp.y(v) - mp.y(0) } };
+        let q; try { q = coord(interior); } finally { ctxCoord = prevC; }
+        // una coordenada con nombre no es un vector: su posición relativa al origen
+        return { p: { x: o.x + q.x - p0.x, y: o.y + q.y - p0.y }, rel };
       }
       const p = coord(interior);
-      return { p: { x: p.x, y: p.y }, nodo: p.nodo && !/\./.test(interior) ? p.nodo : null, rel };
-    };
-    const coordRel = (t) => {
-      const p0 = aplicar(ctxCoord.matriz, { x: 0, y: 0 });
-      const p = coord(t);
-      if (p.nodo) throw new Error('Una coordenada relativa no puede ser un nodo');
-      return { x: p.x - p0.x, y: p.y - p0.y };
+      return { p: { x: p.x, y: p.y }, nodo: p.nodo || null, rel };
     };
     const fijar = (d, p) => { cur = p; curNodo = d.nodo || null; if (d.rel !== 1) ref = p; };
     const leerCoord = () => {
@@ -1161,108 +1662,136 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
       let pre = '';
       if (s.startsWith('++', i)) { pre = '++'; i += 2; } else if (s[i] === '+') { pre = '+'; i++; }
       i = saltar(s, i);
+      const o = opcEn(s, i); if (o) { est = estiloDe(est, o.txt, 'camino'); ctxCoord = ctxDe(est); i = saltar(s, o.fin); }
       const p = parEn(s, i);
-      if (!p) throw new Error('Se esperaba una coordenada');
+      if (!p) throw new Error(`Se esperaba una coordenada en «${s.slice(i, i + 20).trim() || 'el final del camino'}»`);
       i = p.fin;
       return pre + '(' + p.txt + ')';
     };
+    /** Radio: con unidad se mide en el lienzo; sin ella, sobre los vectores x e y. */
+    const radios = (rx, ry) => {
+      if (rx.dim || ry.dim) return { m: est.mLienzo, rx: rx.dim ? rx.v : rx.v * PT_CM * Math.hypot(est.ex.x, est.ex.y), ry: ry.dim ? ry.v : ry.v * PT_CM * Math.hypot(est.ey.x, est.ey.y) };
+      if (est.mapa) return { m: est.mLienzo, rx: rx.v * est.mapa.ux, ry: ry.v * est.mapa.uy };
+      return { m: est.matriz, rx: rx.v * PT_CM, ry: ry.v * PT_CM };
+    };
     let segAnt = null; // para «node[midway]»: [p0, …puntos]
     const marcasCamino = []; // marcas de plot (mark=*)
+    /** Nodos y coordenadas escritos entre el operador y el destino: «-- node {…} (b)», «to coordinate[pos=.3] (m) (b)». */
+    const leerEnMedio = () => {
+      const l = [];
+      for (;;) {
+        i = saltar(s, i);
+        if (s.startsWith('node', i)) { const nn = leerNodoEnCamino(s, i); l.push(nn); i = nn.fin; continue; }
+        if (/^coordinate\b/.test(s.slice(i, i + 11))) { const nn = leerCoordenadaEnCamino(s, i); l.push(nn); i = nn.fin; continue; }
+        if (/^edge node\b/.test(s.slice(i, i + 10))) { i += 5; continue; }
+        break;
+      }
+      return l;
+    };
+    const cerrar = () => { segs.push(['Z']); cur = ini; curNodo = null; ref = ini; };
+    const ponerMedio = (l, seg, e) => { for (const nn of l) colocarNodoEnSegmento({ ...nn, estPos: nn.estPos ?? 0.5 }, seg, e); };
 
     while (i < s.length) {
       i = saltar(s, i);
       if (i >= s.length || s[i] === ';') break;
-      if (++pasos > 200000) throw new Error('El dibujo es demasiado grande para la vista previa');
-      const r = s.slice(i);
+      if (++pasos > 300000) throw new Error('El dibujo es demasiado grande');
+      const r = s.slice(i, i + 400);
       if (r[0] === '(' || r[0] === '+') {
-        const d = destino(leerCoord(), cur);
+        const d = destino(leerCoord());
         fijar(d, d.p);
-        if (!d.nodo || !(d.nodo.w || d.nodo.h)) mover(d.p);
+        if (!cuerpoDe(d.nodo)) mover(d.p); else ini = d.p;
         segAnt = null;
         continue;
       }
       if (r.startsWith('--') || r.startsWith('-|') || r.startsWith('|-')) {
         const op = r.slice(0, 2); i += 2;
-        i = saltar(s, i);
-        // «-- node {texto} (b)»: el nodo va en medio del segmento
-        const enMedio = [];
-        while (s.startsWith('node', i)) { const nn = leerNodoEnCamino(s, i); enMedio.push(nn); i = saltar(s, nn.fin); }
-        if (s.startsWith('cycle', i)) {
-          i += 5;
-          if (ini) { segAnt = [cur, ini]; segs.push(['Z']); for (const nn of enMedio) colocarNodoEnSegmento({ ...nn, estPos: nn.estPos ?? 0.5 }, segAnt, est); cur = ini; curNodo = null; }
-          continue;
-        }
-        const d = destino(leerCoord(), cur);
+        const enMedio = leerEnMedio();
+        const ciclo = s.startsWith('cycle', i);
+        if (s.startsWith('plot', i)) { segs.enlazar = true; continue; }
+        if (/^\\foreach|^\{|^\[/.test(s.slice(i, i + 8)) && !/^\[[^\]]*\]\s*\(/.test(s.slice(i, i + 200))) { segs.pendiente = op; if (s[i] === '[') continue; expandirAqui(); if (/^\s*--/.test(s.slice(i))) continue; i = saltar(s, i); }
+        let d;
+        if (ciclo) { i += 5; if (!ini) continue; d = { p: ini, nodo: null, rel: 0 }; } else d = destino(leerCoord());
         let objetivo = d.p;
         if (op === '--') {
           const a = inicioDesde(objetivo);
-          if (d.nodo) objetivo = bordeHacia(d.nodo, a);
-          if (!segs.length) mover(a);
-          segs.push(['L', objetivo]); segAnt = [a, objetivo];
+          if (cuerpoDe(d.nodo)) objetivo = bordeHacia(d.nodo, a);
+          segAnt = [a, objetivo];
+          if (!ciclo) segs.push(['L', objetivo]);
         } else {
-          const esquina = op === '-|' ? { x: d.p.x, y: cur.y } : { x: cur.x, y: d.p.y };
+          const lc = aLocal(cur || aLienzo({ x: 0, y: 0 })), ld = aLocal(d.p);
+          const esquina = aLienzo(op === '-|' ? { x: ld.x, y: lc.y } : { x: lc.x, y: ld.y });
           const a = inicioDesde(esquina);
           // si la esquina cae en el centro del nodo destino, se llega desde el punto de partida
-          if (d.nodo) objetivo = bordeHacia(d.nodo, dist(esquina, d.p) > 1e-6 ? esquina : a);
-          if (!segs.length) mover(a);
-          segs.push(['L', esquina], ['L', objetivo]); segAnt = [a, esquina, objetivo];
+          if (cuerpoDe(d.nodo)) objetivo = bordeHacia(d.nodo, dist(esquina, d.p) > 1e-6 ? esquina : a);
+          segs.push(['L', esquina]); if (!ciclo) segs.push(['L', objetivo]);
+          segAnt = [a, esquina, objetivo];
         }
-        for (const nn of enMedio) colocarNodoEnSegmento({ ...nn, estPos: nn.estPos ?? 0.5 }, segAnt, est);
-        fijar(d, d.p);
+        if (ciclo) cerrar(); else fijar(d, d.p);
+        ponerMedio(enMedio, segAnt, est);
         continue;
       }
       if (r.startsWith('..')) {
         const m = /^\.\.\s*controls\s*/.exec(r);
         if (!m) throw new Error('«..» sin «controls»');
         i += m[0].length;
-        const c1 = destino(leerCoord(), cur).p;
+        const c1 = destino(leerCoord()).p;
         i = saltar(s, i);
         let c2 = c1;
-        if (s.startsWith('and', i)) { i += 3; c2 = destino(leerCoord(), cur).p; }
+        if (s.startsWith('and', i)) {
+          i = saltar(s, i + 3);
+          // el segundo control relativo se mide desde el punto final
+          const rel = s[i] === '+', t2 = leerCoord();
+          if (rel) { const j = i; i = saltar(s, i); if (s.startsWith('..', i)) { i += 2; leerEnMedio(); if (!s.startsWith('cycle', i)) { const k = i, fin2 = destino(leerCoord()).p; i = k; const p0 = aLienzo({ x: 0, y: 0 }), q = coord(parEn(t2.replace(/^\++/, ''), 0).txt); c2 = { x: fin2.x + q.x - p0.x, y: fin2.y + q.y - p0.y }; } } i = j; } else c2 = destino(t2).p;
+        }
         i = saltar(s, i);
         if (!s.startsWith('..', i)) throw new Error('Falta «..» al final de «controls»');
         i += 2;
-        const d = destino(leerCoord(), cur);
+        const enMedio = leerEnMedio();
+        const ciclo = s.startsWith('cycle', i);
+        let d;
+        if (ciclo) { i += 5; d = { p: ini || cur, nodo: null, rel: 0 }; } else d = destino(leerCoord());
         const a = inicioDesde(c1);
-        const fin = d.nodo ? bordeHacia(d.nodo, c2) : d.p;
-        if (!segs.length) mover(a);
+        const fin = cuerpoDe(d.nodo) ? bordeHacia(d.nodo, c2) : d.p;
         segs.push(['C', c1, c2, fin]); segAnt = [a, c1, c2, fin];
-        fijar(d, d.p);
+        if (ciclo) cerrar(); else fijar(d, d.p);
+        ponerMedio(enMedio, segAnt, est);
         continue;
       }
+      if (r[0] === '[') { const o = opcEn(s, i); if (!o) throw new Error('Falta «]»'); est = estiloDe(est, o.txt); ctxCoord = ctxDe(est); i = o.fin; continue; }
+      if (r[0] === '{' || r.startsWith('\\foreach')) { expandirAqui(); continue; }
+      if (r[0] === '\\') { const m = /^\\([a-zA-Z]+)\s*/.exec(r); if (m && /^(pgfextra|relax|par|noindent)$/.test(m[1])) { i += m[0].length; if (m[1] === 'pgfextra') { const g = grupoEn(s, i); if (g) i = g.fin; } continue; } }
       const pal = /^[a-z]+/.exec(r);
       const palabra = pal ? pal[0] : '';
       if (palabra === 'rectangle') {
         i += 9;
-        const d = destino(leerCoord(), cur);
-        const a = cur, b = d.p;
-        const c2 = { x: b.x, y: a.y }, c4 = { x: a.x, y: b.y };
-        if (!(segs.length && segs[segs.length - 1][0] === 'M')) mover(a);
-        if (est.redondeo) {
-          const xs = [a.x, b.x].sort((u, v) => u - v), ys = [a.y, b.y].sort((u, v) => u - v);
-          segs.pop(); redondeado(segs, xs[0], ys[0], xs[1], ys[1], est.redondeo);
-        } else segs.push(['L', c2], ['L', b], ['L', c4], ['Z']);
-        fijar(d, b); ini = null; segAnt = [a, b];
+        const enMedio = leerEnMedio();
+        const d = destino(leerCoord());
+        const a = cur || aLienzo({ x: 0, y: 0 }), b = d.p, la = aLocal(a), lb = aLocal(b);
+        mover(a);
+        segs.push(['L', aLienzo({ x: lb.x, y: la.y })], ['L', b], ['L', aLienzo({ x: la.x, y: lb.y })], ['Z']);
+        fijar(d, b); segAnt = [a, b]; ini = b;
+        ponerMedio(enMedio, segAnt, est);
         continue;
       }
       if (palabra === 'circle' || palabra === 'ellipse') {
         i += palabra.length;
         i = saltar(s, i);
-        let rx = est.radioX ?? est.radio, ry = est.radioY ?? est.radio;
+        let e2 = est;
         const o = opcEn(s, i);
-        if (o) { const e2 = estiloDe(est, o.txt); rx = e2.radioX ?? e2.radio; ry = e2.radioY ?? e2.radio; i = o.fin; i = saltar(s, i); }
-        const p = parEn(s, i);
+        if (o) { e2 = estiloDe({ ...est, radio: null, radioX: null, radioY: null }, o.txt); i = o.fin; if (!e2.radio && !e2.radioX) { e2.radio = est.radio; e2.radioX = est.radioX; e2.radioY = est.radioY; } }
+        let rx = e2.radioX ?? e2.radio, ry = e2.radioY ?? e2.radio;
+        const j = saltar(s, i), p = !o && parEn(s, j);
         if (p) {
           i = p.fin;
           const partes = p.txt.split(/\s+and\s+/);
-          rx = longitud(partes[0]); ry = partes[1] ? longitud(partes[1]) : rx;
+          rx = evaluar(partes[0]); ry = partes[1] ? evaluar(partes[1]) : rx;
         }
         if (rx == null) throw new Error('Falta el radio del círculo');
-        if (ry == null) ry = rx;
-        const c = curNodo ? { x: curNodo.x, y: curNodo.y } : cur;
+        const R = radios(rx, ry ?? rx);
+        const c = cur || aLienzo({ x: 0, y: 0 });
         if (segs.length && segs[segs.length - 1][0] === 'M') segs.pop();
-        elipse(segs, c, rx, ry, est.matriz);
-        segAnt = null;
+        elipse(segs, c, R.rx, R.ry, o && /rotate/.test(o.txt) ? mult(R.m, girarM(numero((/(?:^|,)\s*rotate\s*=\s*([^,]+)/.exec(o.txt) || [0, '0'])[1]))) : R.m);
+        segAnt = null; ini = cur;
         continue;
       }
       if (palabra === 'arc') {
@@ -1270,168 +1799,156 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
         let a0, a1, rx, ry;
         const o = opcEn(s, i), p = !o && parEn(s, i);
         if (o) {
-          const e2 = estiloDe(est, o.txt); i = o.fin;
-          a0 = e2.anguloIni; a1 = e2.anguloFin ?? (e2.anguloDelta != null ? a0 + e2.anguloDelta : null);
+          const e2 = estiloDe({ ...est, anguloIni: null, anguloFin: null, anguloDelta: null }, o.txt); i = o.fin;
+          a0 = e2.anguloIni ?? (e2.anguloFin != null && e2.anguloDelta != null ? e2.anguloFin - e2.anguloDelta : 0); a1 = e2.anguloFin ?? (e2.anguloDelta != null ? a0 + e2.anguloDelta : null);
           rx = e2.radioX ?? e2.radio; ry = e2.radioY ?? e2.radio ?? rx;
         } else if (p) {
           i = p.fin;
           const q = p.txt.split(':');
           a0 = numero(q[0]); a1 = numero(q[1]);
           const rr = q.slice(2).join(':').split(/\s+and\s+/);
-          rx = longitud(rr[0]); ry = rr[1] ? longitud(rr[1]) : rx;
+          rx = evaluar(rr[0]); ry = rr[1] ? evaluar(rr[1]) : rx;
         }
         if (a0 == null || a1 == null || rx == null) throw new Error('Arco incompleto');
-        const ang = (t) => ({ x: rx * Math.cos(t * RAD), y: ry * Math.sin(t * RAD) });
-        // el centro queda en el sistema de coordenadas sin transformar
-        const L = ctxCoord.matriz;
-        const v0 = aplicarV(L, ang(a0));
-        const c = { x: cur.x - v0.x, y: cur.y - v0.y };
-        if (!segs.length) mover(cur);
-        const pts = arco(c, rx, ry, a0, a1, L);
+        const R = radios(rx, ry), a = cur || aLienzo({ x: 0, y: 0 });
+        const v0 = aplicarV(R.m, { x: R.rx * Math.cos(a0 * RAD), y: R.ry * Math.sin(a0 * RAD) });
+        const c = { x: a.x - v0.x, y: a.y - v0.y };
+        if (!segs.length || segs[segs.length - 1][0] === 'Z' || cuerpoDe(curNodo)) mover(a);
+        const pts = arco(c, R.rx, R.ry, a0, a1, R.m);
         segs.push(...pts);
         const finP = pts[pts.length - 1][3];
-        segAnt = [cur, finP];
+        segAnt = { punto: (t) => { const f = (a0 + (a1 - a0) * t) * RAD, v = aplicarV(R.m, { x: R.rx * Math.cos(f), y: R.ry * Math.sin(f) }); return { x: c.x + v.x, y: c.y + v.y }; } };
         cur = finP; curNodo = null; ref = finP;
         continue;
       }
       if (palabra === 'grid') {
         i += 4; i = saltar(s, i);
         let e2 = est;
-        const o = opcEn(s, i); if (o) { e2 = estiloDe(est, o.txt); i = o.fin; }
-        const d = destino(leerCoord(), cur);
-        // la rejilla se calcula sin transformar y luego se transforma
-        const inv = invertir(ctxCoord.matriz);
-        const a = aplicar(inv, cur), b = aplicar(inv, d.p);
+        const o = opcEn(s, i); if (o) { e2 = estiloDe(est, o.txt); i = o.fin; est = { ...est, color: e2.color, lw: e2.lw, dash: e2.dash }; }
+        const d = destino(leerCoord());
+        const [px, py] = e2.paso, conDim = px.dim || py.dim;
+        const M = conDim ? est.mLienzo : est.matriz;
+        const inv = invertir(M);
+        const a = aplicar(inv, cur || aLienzo({ x: 0, y: 0 })), b = aplicar(inv, d.p);
         const [x0, x1] = [a.x, b.x].sort((u, v) => u - v), [y0, y1] = [a.y, b.y].sort((u, v) => u - v);
-        const [sx, sy] = e2.paso;
+        const sx = px.dim ? px.v : px.v * PT_CM * (conDim ? est.ex.x : 1), sy = py.dim ? py.v : py.v * PT_CM * (conDim ? est.ey.y : 1);
+        if (!(sx > 0) || !(sy > 0)) throw new Error('Paso de rejilla no válido');
         if ((x1 - x0) / sx > 400 || (y1 - y0) / sy > 400) throw new Error('Rejilla demasiado fina');
-        for (let x = Math.ceil(x0 / sx - 1e-9) * sx; x <= x1 + 1e-9; x += sx) segs.push(['M', aplicar(ctxCoord.matriz, { x, y: y0 })], ['L', aplicar(ctxCoord.matriz, { x, y: y1 })]);
-        for (let y = Math.ceil(y0 / sy - 1e-9) * sy; y <= y1 + 1e-9; y += sy) segs.push(['M', aplicar(ctxCoord.matriz, { x: x0, y })], ['L', aplicar(ctxCoord.matriz, { x: x1, y })]);
-        fijar(d, d.p); segAnt = null;
+        if (segs.length && segs[segs.length - 1][0] === 'M') segs.pop();
+        for (let x = Math.ceil(x0 / sx - 1e-6) * sx; x <= x1 + 1e-6; x += sx) segs.push(['M', aplicar(M, { x, y: y0 })], ['L', aplicar(M, { x, y: y1 })]);
+        for (let y = Math.ceil(y0 / sy - 1e-6) * sy; y <= y1 + 1e-6; y += sy) segs.push(['M', aplicar(M, { x: x0, y })], ['L', aplicar(M, { x: x1, y })]);
+        fijar(d, d.p); segAnt = null; mover(d.p);
         continue;
       }
       if (palabra === 'to' || palabra === 'edge') {
         i += palabra.length; i = saltar(s, i);
         let e2 = est;
-        const o = opcEn(s, i); if (o) { e2 = estiloDe(est, o.txt); i = o.fin; i = saltar(s, i); }
-        const nodosTo = [];
-        while (s.startsWith('node', i)) { const nn = leerNodoEnCamino(s, i); nodosTo.push(nn); i = saltar(s, nn.fin); }
-        const d = destino(leerCoord(), cur);
-        const desde = curNodo ? { x: curNodo.x, y: curNodo.y } : cur;
-        const curva = curvaTo(desde, d.p, e2, curNodo, d.nodo);
+        const o = opcEn(s, i);
+        if (o) { e2 = estiloDe({ ...est, outA: null, inA: null, curvar: 0, bucle: null, ...(palabra === 'edge' ? {} : {}) }, (palabra === 'edge' ? cada('every edge') : '') + o.txt); i = o.fin; }
+        const nodosTo = leerEnMedio();
+        const ciclo = s.startsWith('cycle', i);
+        let d;
+        if (ciclo) { i += 5; d = { p: ini, nodo: null, rel: 0 }; }
+        else if (s[i] === '(' || s[i] === '+') d = destino(leerCoord());
+        else if (e2.bucle || e2.bip) d = { p: cur, nodo: curNodo, rel: 0 };
+        else throw new Error(`Falta el destino de «${palabra}»`);
+        const desde = cur || aLienzo({ x: 0, y: 0 });
+        if (e2.bip) {
+          // circuitikz: el componente va centrado en el tramo
+          dibujarBipolo(ctxExtra, e2, desde, d.p, prof);
+          fijar(d, d.p); mover(d.p); segAnt = [desde, d.p]; ponerMedio(nodosTo, segAnt, e2);
+          continue;
+        }
+        const curva = curvaTo(desde, d.p, e2, cuerpoDe(curNodo) ? curNodo : null, cuerpoDe(d.nodo) ? d.nodo : null);
+        const recta = curva.recta;
+        const paso = recta ? ['L', curva[3]] : ['C', curva[1], curva[2], curva[3]];
+        const seg = recta ? [curva[0], curva[3]] : curva;
+        if (palabra === 'edge') {
+          const eE = { ...e2, dibujar: e2.dibujar || 'actual', rellenar: null };
+          let sg = [['M', curva[0]], paso];
+          if (eE.acortarI || eE.acortarF) sg = acortar(sg, eE.acortarI, eE.acortarF);
+          if (eE.decorar && eE.decor && eE.decor.nombre && eE.decor.nombre !== 'markings') sg = decorarSegs(sg, eE.decor);
+          elementos.push({ k: 'camino', segs: sg, est: resumenCamino(eE, 'draw'), flechas: true });
+          for (const ac of eE.acciones || []) if (ac.decor !== false) { const dd = ac.decor || eE.decor; if (dd && dd.nombre === 'markings') dibujarMarcas(sg, dd, { ...eE, dibujar: 'actual' }, prof); }
+        } else {
+          if (cuerpoDe(curNodo) || !segs.length || segs[segs.length - 1][0] === 'Z') mover(curva[0]);
+          segs.push(paso); segAnt = seg;
+          if (ciclo) cerrar(); else fijar(d, d.p);
+          if (o && e2.flechaF !== est.flechaF) est = { ...est, flechaI: e2.flechaI, flechaF: e2.flechaF };
+        }
+        const eN = palabra === 'edge' ? e2 : est;
         for (const c of e2.citas || []) {
           // librería quotes: "texto" en medio de la curva, a la izquierda (o a la derecha con ')
-          const pm = puntoEn(curva, 0.5), a1 = puntoEn(curva, 0.49), b1 = puntoEn(curva, 0.51);
-          let ang = Math.atan2(b1.y - a1.y, b1.x - a1.x) / RAD + (c.swap ? -90 : 90);
-          crearNodo({ ...e2, citas: [] }, `anchor=${anclaHacia(ang)},${c.opc}`, null, c.texto, pm);
+          const pc = /(?:^|,)\s*(?:pos\s*=\s*([\d.]+)|(near start)|(near end)|(at start)|(at end))/.exec(c.opc || ''), tp = pc ? (pc[1] ? +pc[1] : pc[2] ? 0.25 : pc[3] ? 0.75 : pc[4] ? 0 : 1) : 0.5;
+          const sl = /\bsloped\b/.test(c.opc || ''), av = /(?:^|,)\s*(above|below|left|right|anchor|centered)\b/.test(c.opc || '');
+          colocarNodoEnSegmento({ opc: (av ? '' : '') + (c.opc || ''), nombre: null, texto: c.texto, estPos: tp }, seg, { ...eN, citas: [], auto: av ? null : (e2.auto || 'left'), voltear: c.swap || e2.voltear, inclinado: sl });
         }
-        if (palabra === 'edge') {
-          elementos.push({ k: 'camino', segs: [['M', curva[0]], ['C', curva[1], curva[2], curva[3]]], est: resumenCamino(e2, 'draw'), flechas: true });
-          for (const nn of nodosTo) colocarNodoEnSegmento({ ...nn, estPos: nn.estPos ?? 0.5 }, curva, e2);
-        } else {
-          if (curNodo || !segs.length) mover(curva[0]);
-          segs.push(['C', curva[1], curva[2], curva[3]]); segAnt = curva;
-          // los nodos de «to» van en medio de la curva, como en TikZ
-          for (const nn of nodosTo) colocarNodoEnSegmento({ ...nn, estPos: nn.estPos ?? 0.5 }, curva, est);
-          fijar(d, d.p);
-        }
+        ponerMedio(nodosTo, seg, { ...eN, auto: e2.auto ?? eN.auto, voltear: e2.voltear });
         continue;
       }
       if (palabra === 'node') {
         const nn = leerNodoEnCamino(s, i);
         i = nn.fin;
-        if (nn.at) { pendientes.push({ nn, en: coord(nn.at) }); continue; }
-        if (segAnt && (nn.estPos != null)) colocarNodoEnSegmento(nn, segAnt, est);
-        else {
-          const nodo = crearNodo(est, nn.opc, nn.nombre, nn.texto, cur || { x: 0, y: 0 });
-          i = saltar(s, i);
-          if (s.startsWith('child', i)) { i = arbol(s, i, nodo, est, 1); }
-        }
+        if (nn.at) { const q = coord(nn.at); nodoConHijos(nn, q); continue; }
+        if (segAnt && nn.estPos != null) colocarNodoEnSegmento(nn, segAnt, est);
+        else if (segAnt && (est.auto || est.inclinado || /\bsloped\b|\bauto\b/.test(nn.opc))) colocarNodoEnSegmento({ ...nn, estPos: 1 }, segAnt, est);
+        else nodoConHijos(nn, cur || aLienzo({ x: 0, y: 0 }));
         continue;
       }
       if (palabra === 'coordinate') {
-        i += 10; i = saltar(s, i);
-        const o = opcEn(s, i); let op = ''; if (o) { op = o.txt; i = saltar(s, o.fin); }
-        const p = parEn(s, i); if (!p) throw new Error('«coordinate» sin nombre');
-        i = p.fin;
-        crearNodo(est, 'coordinate,' + op, p.txt.trim(), '', cur || { x: 0, y: 0 });
+        const nn = leerCoordenadaEnCamino(s, i); i = nn.fin;
+        if (nn.at) crearNodo(est, 'coordinate,' + nn.opc, nn.nombre, '', coord(nn.at));
+        else if (segAnt && nn.estPos != null) colocarNodoEnSegmento(nn, segAnt, est);
+        else crearNodo({ ...est, mLienzo: est.mLienzo }, 'coordinate,' + nn.opc, nn.nombre, '', cur || aLienzo({ x: 0, y: 0 }));
         continue;
       }
-      if (palabra === 'plot') {
-        i += 4; i = saltar(s, i);
-        let e2 = est;
-        const o = opcEn(s, i); if (o) { e2 = estiloDe(est, o.txt); i = saltar(s, o.fin); }
-        let pts = [];
-        if (s.startsWith('coordinates', i)) {
-          i = saltar(s, i + 11);
-          const g = grupoEn(s, i); if (!g) throw new Error('plot coordinates sin lista');
-          i = g.fin;
-          for (const m of g.txt.matchAll(/\(([^()]*)\)/g)) pts.push(coord(m[1]));
-        } else if (s.startsWith('function', i)) { throw new Error('«plot function» usa gnuplot: no se muestra en la vista previa'); }
-        else {
-          const p = parEn(s, i); if (!p) throw new Error('plot sin expresión');
-          i = p.fin;
-          const [a, b] = e2.dominio;
-          const n = e2.muestras;
-          const v = e2.variable.replace(/^\\/, '');
-          const re = new RegExp(`\\\\${v}(?![a-zA-Z])`, 'g');
-          for (let k = 0; k < n; k++) {
-            const x = a + (b - a) * k / (n - 1);
-            const t = p.txt.replace(re, `(${x})`);
-            try { pts.push(coord(t)); } catch { /* punto fuera del dominio */ }
-          }
+      if (palabra === 'plot') { plot(); continue; }
+      if (palabra === 'cycle') { i += 5; if (ini && segs.length) cerrar(); continue; }
+      if (palabra === 'let') {
+        const f = finLet(s, i + 3);
+        const def = s.slice(i + 3, f.ini);
+        let cola = s.slice(f.fin);
+        const inv = invertir(ctxCoord.mLienzo), regs = [];
+        for (const x of dividirComas(def)) {
+          const m = /^\\([pn])\s*(?:\{([^}]*)\}|(\w))\s*=\s*([\s\S]+)$/.exec(x);
+          if (!m) throw new Error(`«let» no entendido: ${x}`);
+          const nom = m[2] ?? m[3];
+          const pon = (t) => { for (const [k, n, v] of regs) t = t.replace(new RegExp(`\\\\${k}\\s*(?:\\{${n}\\}|${n}(?![0-9a-zA-Z]))`, 'g'), v); return t; };
+          const val = pon(m[4].trim());
+          if (m[1] === 'p') { const pp = parEn(val, 0), q = aplicar(inv, coord(pp ? pp.txt : val)); regs.push(['p', nom, `${q.x.toFixed(4)}pt,${q.y.toFixed(4)}pt`], ['x', nom, `${q.x.toFixed(4)}pt`], ['y', nom, `${q.y.toFixed(4)}pt`]); }
+          else { const v = evaluar(sinLlaves(val)); regs.push(['n', nom, `${+v.v.toFixed(4)}${v.dim ? 'pt' : ''}`]); }
         }
-        if (!pts.length) continue;
-        if (e2.marca) for (const p of pts) marcasCamino.push({ p, est: e2 });
-        if (!e2.soloMarcas) {
-          const enlazar = segs.length && cur;
-          if (enlazar) segs.push(['L', pts[0]]); else mover(pts[0]);
-          if (e2.liso && pts.length > 2) suave(segs, pts); else for (const p of pts.slice(1)) segs.push(['L', p]);
-        }
-        cur = pts[pts.length - 1]; ref = cur; curNodo = null; segAnt = null;
+        for (const [k, n, v] of regs) cola = cola.replace(new RegExp(`\\\\${k}\\s*(?:\\{${n}\\}|${n}(?![0-9a-zA-Z]))`, 'g'), v);
+        s = cola; i = 0;
         continue;
       }
-      if (palabra === 'cycle') { i += 5; if (ini) segs.push(['Z']); continue; }
-      if (palabra === 'foreach') throw new Error('«foreach» dentro de un camino no se muestra en la vista previa');
       if (palabra === 'sin' || palabra === 'cos') {
         i += 3;
-        const d = destino(leerCoord(), cur);
-        const a = cur || { x: 0, y: 0 }, b = d.p;
-        if (!segs.length) mover(a);
-        const pts = [];
-        for (let k = 1; k <= 12; k++) {
-          const t = k / 12;
-          const f = palabra === 'sin' ? Math.sin(Math.PI / 2 * t) : 1 - Math.cos(Math.PI / 2 * t);
-          pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * f });
-        }
-        suave(segs, [a, ...pts]);
-        segAnt = [a, b]; fijar(d, b);
+        const d = destino(leerCoord());
+        const a = aLocal(inicioDesde(d.p)), b = aLocal(d.p), dx = b.x - a.x, dy = b.y - a.y;
+        // las mismas Bézier que usa pgf para un cuarto de onda
+        const c = palabra === 'sin' ? [{ x: a.x + 0.3260 * dx, y: a.y + 0.5122 * dy }, { x: a.x + 0.6380 * dx, y: b.y }] : [{ x: a.x + 0.3620 * dx, y: a.y }, { x: a.x + 0.6740 * dx, y: a.y + 0.4878 * dy }];
+        const [c1, c2] = c.map(aLienzo), A = aLienzo(a);
+        segs.push(['C', c1, c2, d.p]); segAnt = [A, c1, c2, d.p]; fijar(d, d.p);
         continue;
       }
       if (palabra === 'parabola') {
         i += 8; i = saltar(s, i);
-        let alFinal = false;
-        const o = opcEn(s, i); if (o) { alFinal = /bend at end/.test(o.txt); i = saltar(s, o.fin); }
-        let curva = null;
-        if (s.startsWith('bend', i)) { i += 4; curva = destino(leerCoord(), cur).p; i = saltar(s, i); }
-        const d = destino(leerCoord(), cur);
-        const a = cur || { x: 0, y: 0 }, c = d.p;
-        if (!segs.length) mover(a);
-        const tramo = (p, q, vertEnQ) => {
-          // parábola con vértice en p (o en q): y - yv = k (x - xv)^2
-          const pts = [];
-          for (let k = 1; k <= 12; k++) {
-            const t = k / 12;
-            const f = vertEnQ ? 1 - (1 - t) * (1 - t) : t * t;
-            pts.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * f });
-          }
-          return pts;
-        };
-        let pts;
-        if (curva) pts = [...tramo(a, curva, true), ...tramo(curva, c, false)];
-        else pts = tramo(a, c, alFinal);
-        suave(segs, [a, ...pts]);
-        segAnt = [a, c]; fijar(d, c);
+        let alFinal = false, altura = null, pb = 0;
+        const o = opcEn(s, i); if (o) { alFinal = /bend at end/.test(o.txt); const h = /parabola height\s*=\s*([^,]+)/.exec(o.txt); if (h) { altura = longitud(h[1], 1); pb = 0.5; } const q = /bend pos\s*=\s*([^,]+)/.exec(o.txt); if (q) pb = numero(q[1]); i = saltar(s, o.fin); }
+        let vert = null;
+        if (s.startsWith('bend', i)) { i += 4; vert = destino(leerCoord()).p; i = saltar(s, i); }
+        const d = destino(leerCoord());
+        const a = aLocal(inicioDesde(d.p)), c = aLocal(d.p);
+        let v = vert ? aLocal(vert) : alFinal ? c : a;
+        if (altura != null && !vert) v = { x: a.x + (c.x - a.x) * pb, y: a.y + (c.y - a.y) * pb + altura };
+        // tramo con vértice en v: Bézier exacta de la parábola
+        const tramo = (p, q, enQ) => { const u = enQ ? { x: (p.x + q.x) / 2, y: q.y } : { x: (p.x + q.x) / 2, y: p.y }; return ['C', { x: p.x + 2 / 3 * (u.x - p.x), y: p.y + 2 / 3 * (u.y - p.y) }, { x: q.x + 2 / 3 * (u.x - q.x), y: q.y + 2 / 3 * (u.y - q.y) }, q]; };
+        const L = [];
+        if (dist(a, v) > 1e-6) L.push(tramo(a, v, true));
+        if (dist(v, c) > 1e-6) L.push(tramo(v, c, false));
+        for (const q of L) segs.push([q[0], ...q.slice(1).map(aLienzo)]);
+        segAnt = L.length === 1 ? [aLienzo(a), ...L[0].slice(1).map(aLienzo)] : [aLienzo(a), aLienzo(c)]; fijar(d, d.p);
         continue;
       }
       if (palabra === 'pic') {
@@ -1445,92 +1962,179 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
         const g = grupoEn(s, i);
         if (!g) throw new Error('«pic» sin «{…}»');
         i = g.fin;
-        dibujarPic(est, op, g.txt);
+        dibujarPic(est, op, g.txt, cur);
         continue;
       }
-      if (palabra === 'let' || palabra === 'svg' || palabra === 'decorate') {
-        throw new Error(`«${palabra}» no se muestra en la vista previa`);
+      if (palabra === 'decorate') { // «decorate[decoration=…] { camino }»: se dibuja el camino sin decorar
+        i += 8; i = saltar(s, i); const o = opcEn(s, i); if (o) i = o.fin; aviso('«decorate {…}» dentro de un camino se dibuja sin la decoración'); continue;
       }
-      if (r[0] === '[') { const o = opcEn(s, i); est = estiloDe(est, o.txt); i = o.fin; continue; }
-      if (r[0] === '{') { const g = grupoEn(s, i); i = g ? g.fin : s.length; aviso('Grupos «{…}» dentro de un camino: se omiten'); continue; }
+      if (palabra === 'svg') throw new Error('«svg» no se admite en un camino');
+      if (palabra === 'child') { const n = curNodo || { x: (cur || { x: 0 }).x, y: (cur || { y: 0 }).y, w: 0, h: 0, forma: 'coordinate' }; i = arbol(s, i, n, est, 1); continue; }
+      if (palabra === 'foreach') { s = s.slice(0, i) + '\\' + s.slice(i); continue; }
       throw new Error(`No se entiende «${r.slice(0, 24)}»`);
     }
-    for (const { nn, en } of pendientes) crearNodo(est, nn.opc, nn.nombre, nn.texto, en);
-    const tipo = cmd === 'path' ? (est.dibujar && est.dibujar !== 'ninguno' ? 'draw' : null) : cmd;
-    const conTrazo = segs.some((x) => x[0] !== 'M');
-    if (cmd === 'clip') {
-      if (conTrazo) { const id = ++contClip; elementos.push({ k: 'clip', id, segs }); ultimoClip = id; }
-    } else if (conTrazo && (tipo || est.rellenar || est.patron || est.post)) {
-      let segsF = segs;
-      if (est.acortarI || est.acortarF) segsF = acortar(segsF, est.acortarI, est.acortarF);
-      const nuevos = [];
-      const dec = est.decorar && est.decor && est.decor.nombre ? est.decor : null;
-      if (tipo || est.rellenar || est.patron) {
-        if (dec && dec.nombre === 'markings') nuevos.push(...elementosMarcas(segsF, dec, est));
-        else nuevos.push({ k: 'camino', segs: dec ? decorarSegs(segsF, dec) : segsF, est: resumenCamino(est, tipo), flechas: true });
-      }
-      const d2 = est.post ? est.post.decor || est.decor : null;
-      if (d2 && d2.nombre) {
-        const e3 = { ...est, rellenar: null, rellenaNodo: null, patron: null, sombreado: null, doble: null, dibujar: est.post.color || (est.dibujar && est.dibujar !== 'ninguno' ? est.dibujar : 'actual'), lw: est.post.lw ?? est.lw, flechaI: est.post.flechaI || null, flechaF: est.post.flechaF || null, dash: null };
-        if (d2.nombre === 'markings') nuevos.push(...elementosMarcas(segsF, d2, e3));
-        else nuevos.push({ k: 'camino', segs: decorarSegs(segsF, d2), est: resumenCamino(e3, 'draw'), flechas: true });
-      }
-      elementos.splice(inicioCamino, 0, ...nuevos);
-    }
-    for (const { p, est: em } of marcasCamino) {
-      const { segs: ms, relleno } = marcaSegs(em.marca, p, em.marcaTam || 2);
-      const color = em.dibujar && em.dibujar !== 'actual' && em.dibujar !== 'ninguno' ? em.dibujar : em.color;
-      const eM = { ...em, dash: null, flechaI: null, flechaF: null, patron: null, sombreado: null, doble: null, dibujar: color, rellenar: relleno ? color : null };
-      elementos.push({ k: 'camino', segs: ms, est: resumenCamino(eM, relleno ? 'filldraw' : 'draw'), flechas: false });
-    }
+    terminar();
     ctxCoord = prevCtx;
     return i;
 
-    function leerNodoEnCamino(s2, j) {
-      j += 4; j = saltar(s2, j);
+    /** \foreach o {…} dentro del camino: se sustituye por su contenido y se sigue leyendo. */
+    function expandirAqui() {
+      if (s[i] === '{') { const g = grupoEn(s, i); if (!g) throw new Error('Falta «}»'); s = s.slice(0, i) + ' ' + g.txt + ' ' + s.slice(g.fin); return; }
+      const f = leerForeach(s, i + 8, true);
+      s = s.slice(0, i) + ' ' + f.cuerpos.map((c) => sinLlaves(sustituir(c))).join(' ') + ' ' + s.slice(f.fin);
+    }
+    function nodoConHijos(nn, q) {
+      const nodo = crearNodo(est, nn.opc, nn.nombre, nn.texto, q);
+      i = saltar(s, i);
+      if (/^child\b/.test(s.slice(i, i + 6))) i = arbol(s, i, nodo, est, 1);
+    }
+    function plot() {
+      i += 4; i = saltar(s, i);
+      let e2 = est;
+      const o = opcEn(s, i); if (o) { e2 = estiloDe(est, o.txt); i = saltar(s, o.fin); }
+      const pts = [];
+      if (s.startsWith('coordinates', i)) {
+        i = saltar(s, i + 11);
+        const g = grupoEn(s, i); if (!g) throw new Error('plot coordinates sin lista');
+        i = g.fin;
+        for (let j = 0; j < g.txt.length;) { j = saltar(g.txt, j); const p = parEn(g.txt, j); if (!p) { j++; continue; } pts.push(coord(p.txt)); j = p.fin; }
+      } else if (/^(function|file)/.test(s.slice(i, i + 8))) throw new Error('«plot function» y «plot file» necesitan archivos externos: escribe la expresión o las coordenadas');
+      else {
+        const p = parEn(s, i); if (!p) throw new Error('plot sin expresión');
+        i = p.fin;
+        const [a, b] = e2.dominio;
+        const n = e2.muestras;
+        const v = e2.variable.replace(/^\\/, '').replace(/[{}]/g, '');
+        const re = new RegExp(`\\\\${v}(?![a-zA-Z])`, 'g');
+        const xs = e2.puntosEn || Array.from({ length: n }, (_, k) => a + (b - a) * k / (n - 1));
+        let fallos = 0, ult = null;
+        for (const x of xs) { try { const q = coord(p.txt.replace(re, `(${x})`)); if (Number.isFinite(q.x) && Number.isFinite(q.y)) pts.push(q); } catch (e) { fallos++; ult = e; } }
+        if (!pts.length && fallos) throw ult;
+      }
+      if (!pts.length) return;
+      if (e2.marca) for (const p of pts) marcasCamino.push({ p, est: e2 });
+      const enlazar = segs.enlazar; segs.enlazar = false;
+      if (!e2.soloMarcas) {
+        const O = aLienzo({ x: 0, y: 0 });
+        if (e2.plotTipo && /comb|bar/.test(e2.plotTipo)) for (const p of pts) segs.push(['M', e2.plotTipo[0] === 'y' ? { x: p.x, y: O.y } : { x: O.x, y: p.y }], ['L', p]);
+        else {
+          if (enlazar && cur) { inicioDesde(pts[0]); segs.push(['L', pts[0]]); } else mover(pts[0]);
+          if (e2.plotTipo === 'const plot') for (let k = 1; k < pts.length; k++) segs.push(['L', { x: pts[k].x, y: pts[k - 1].y }], ['L', pts[k]]);
+          else if (e2.liso && pts.length > 2) suave(segs, pts, e2.tension, e2.cerradaPlot);
+          else for (const p of pts.slice(1)) segs.push(['L', p]);
+          if (e2.cerradaPlot) segs.push(['Z']);
+        }
+      }
+      if (e2 !== est && (e2.lw !== est.lw || e2.color !== est.color || e2.dash !== est.dash || e2.dibujar !== est.dibujar)) est = { ...est, lw: e2.lw, color: e2.color, dash: e2.dash, dibujar: e2.dibujar, opac: e2.opac };
+      cur = pts[pts.length - 1]; ref = cur; curNodo = null;
+      const R = pts.length > 1 ? recorrido(pts) : null;
+      segAnt = R ? { punto: (t) => R.en(R.L * t) } : null;
+    }
+    function terminar() {
+      while (segs.length && segs[segs.length - 1][0] === 'M') segs.pop();
+      const tipo = cmd === 'path' ? (est.dibujar && est.dibujar !== 'ninguno' ? 'draw' : null) : cmd;
+      const conTrazo = segs.some((x) => x[0] !== 'M');
+      let segsF = segs.filter(() => true);
+      if (est.redondeo && conTrazo) segsF = redondearEsquinas(segsF, est.redondeo);
+      if (est.nombreCamino && conTrazo) caminosNombrados.set(est.nombreCamino, segsF);
+      if (cmd === 'clip') {
+        if (conTrazo) { const id = ++contClip; elementos.push({ k: 'clip', id, segs: segsF, par: est.reglaPar }); ultimoClip = id; }
+      } else if (conTrazo && (tipo || est.rellenar || est.patron || est.sombreado || est.acciones)) {
+        if (est.acortarI || est.acortarF) segsF = acortar(segsF, est.acortarI, est.acortarF);
+        const nodosDelCamino = elementos.splice(inicioCamino);
+        const accion = (ac) => {
+          const e3 = { ...ac.est, clips: est.clips, acciones: null, flechaI: ac.est.flechaI === est.flechaI ? null : ac.est.flechaI, flechaF: ac.est.flechaF === est.flechaF ? null : ac.est.flechaF };
+          const dd = ac.decor === false ? null : ac.decor || est.decor;
+          if (dd && dd.nombre === 'markings') { dibujarMarcas(segsF, dd, { ...e3, dibujar: e3.dibujar && e3.dibujar !== 'ninguno' ? e3.dibujar : (est.dibujar || 'actual') }, prof); return; }
+          if (dd && !e3.dibujar && !e3.rellenar) e3.dibujar = est.dibujar && est.dibujar !== 'ninguno' ? est.dibujar : 'actual';
+          if (!e3.dibujar && !e3.rellenar && !e3.patron && !e3.sombreado) return;
+          elementos.push({ k: 'camino', segs: dd && dd.nombre ? decorarSegs(segsF, dd) : segsF, est: resumenCamino(e3, e3.dibujar && e3.dibujar !== 'ninguno' ? 'draw' : null), flechas: true });
+        };
+        for (const ac of est.acciones || []) if (ac.pre) accion(ac);
+        const dec = est.decorar && est.decor && est.decor.nombre ? est.decor : null;
+        if (tipo || est.rellenar || est.patron || est.sombreado) {
+          if (dec && dec.nombre === 'markings') dibujarMarcas(segsF, dec, est, prof);
+          else elementos.push({ k: 'camino', segs: dec ? decorarSegs(segsF, dec) : segsF, est: resumenCamino(est, tipo), flechas: true });
+        }
+        for (const ac of est.acciones || []) if (!ac.pre) accion(ac);
+        elementos.push(...nodosDelCamino);
+      }
+      for (const { p, est: em } of marcasCamino) ponerMarca(p, em);
+      if (est.fondo) { const nuevos = elementos.splice(inicioCamino); elementos.unshift(...nuevos); }
+    }
+    function leerCab(s2, j) {
       let op = '', nombre = null, at = null;
       for (;;) {
         j = saltar(s2, j);
         const o = opcEn(s2, j); if (o) { op += (op ? ',' : '') + o.txt; j = o.fin; continue; }
         if (s2[j] === '(') { const p = parEn(s2, j); nombre = p.txt.trim(); j = p.fin; continue; }
-        if (s2.startsWith('at', j) && /[\s(]/.test(s2[j + 2])) { j = saltar(s2, j + 2); const p = parEn(s2, j); at = p.txt; j = p.fin; continue; }
+        if (s2.startsWith('at', j) && /[\s($]/.test(s2[j + 2] || '')) { j = saltar(s2, j + 2); const p = parEn(s2, j); if (!p) throw new Error('«at» sin coordenada'); at = p.txt; j = p.fin; continue; }
         break;
       }
-      const g = grupoEn(s2, j);
-      if (!g) throw new Error('Nodo sin texto «{…}»');
-      const e2 = estiloDe(est, op);
-      return { opc: op, nombre, at, texto: g.txt, fin: g.fin, estPos: e2.pos };
+      return { op, nombre, at, j };
+    }
+    function leerNodoEnCamino(s2, j) {
+      const c = leerCab(s2, j + 4);
+      const g = grupoEn(s2, c.j);
+      if (!g && !/node contents/.test(c.op)) throw new Error('Nodo sin texto «{…}»');
+      return { opc: c.op, nombre: c.nombre, at: c.at, texto: g ? g.txt : '', fin: g ? g.fin : c.j, estPos: estiloDe({ ...est, pos: null }, c.op).pos };
+    }
+    function leerCoordenadaEnCamino(s2, j) {
+      const c = leerCab(s2, j + 10);
+      if (!c.nombre) throw new Error('«coordinate» sin nombre');
+      return { opc: c.op, nombre: c.nombre, at: c.at, texto: '', fin: c.j, estPos: estiloDe({ ...est, pos: null }, c.op).pos, coordenada: true };
     }
     function colocarNodoEnSegmento(nn, seg, e) {
       const t = nn.estPos == null ? 1 : nn.estPos;
       const p = puntoEn(seg, t);
-      let opc = nn.opc;
-      if (/(^|,)\s*sloped\s*(,|$)/.test(opc || '') || e.inclinado) {
+      let opc = nn.opc || '';
+      if (nn.coordenada) { crearNodo(e, 'coordinate,' + opc, nn.nombre, '', p); return; }
+      const e1 = estiloDe({ ...e, ancla: null, desplazar: null }, opc, 'nodo');
+      const a = puntoEn(seg, Math.max(0, t - 0.01)), b = puntoEn(seg, Math.min(1, t + 0.01));
+      let ang = Math.atan2(b.y - a.y, b.x - a.x) / RAD;
+      if (e1.auto && !e1.ancla) opc = `anchor=${anclaHacia((e1.inclinado ? 0 : ang) + ((e1.auto === 'left') !== e1.voltear ? 90 : -90) * (e1.inclinado && (ang > 90.01 || ang < -90.01) ? -1 : 1))},${opc}`;
+      if (e1.inclinado) {
         // «sloped»: el texto sigue la dirección del tramo, sin quedar boca abajo
-        const a = puntoEn(seg, Math.max(0, t - 0.01)), b = puntoEn(seg, Math.min(1, t + 0.01));
-        let ang = Math.atan2(b.y - a.y, b.x - a.x) / RAD;
         if (ang > 90.01) ang -= 180; else if (ang < -90.01) ang += 180;
-        opc = `rotate=${ang.toFixed(3)},${opc || ''}`;
+        opc = `rotate=${ang.toFixed(3)},${opc}`;
       }
-      crearNodo({ ...e, inclinado: false }, opc, nn.nombre, nn.texto, p);
+      crearNodo({ ...e, inclinado: false, auto: null }, opc, nn.nombre, nn.texto, p);
     }
+  }
+  function finLet(s, i) {
+    let d = 0;
+    for (let j = i; j < s.length; j++) { const c = s[j]; if (c === '\\') { continue; } if ('({['.includes(c)) d++; else if (')}]'.includes(c)) d--; else if (d === 0 && /^\sin[\s(]/.test(s.slice(j, j + 4))) return { ini: j, fin: j + 3 }; }
+    throw new Error('«let» sin «in»');
+  }
+  function ponerMarca(p, em) {
+    const { segs: ms, relleno } = marcaSegs(em.marca, p, em.marcaTam || 2);
+    const color = Array.isArray(em.dibujar) ? em.dibujar : em.color, cr = em.marcaColor || color;
+    const eM = { ...em, dash: null, flechaI: null, flechaF: null, patron: null, sombreado: null, doble: null, dibujar: color, rellenar: relleno ? cr : null, rellenoExplicito: relleno };
+    elementos.push({ k: 'camino', segs: ms, est: resumenCamino(eM, relleno ? 'filldraw' : 'draw'), flechas: false });
   }
 
   function curvaTo(a, b, e, na, nb) {
-    const d = Math.hypot(b.x - a.x, b.y - a.y);
-    const ang = Math.atan2(b.y - a.y, b.x - a.x) / RAD;
-    let out = e.outA, inn = e.inA;
-    if (e.curvar) { out = ang + e.curvar; inn = ang + 180 - e.curvar; }
-    if (out == null || inn == null) {
-      const p0 = na ? bordeHacia(na, b) : a, p3 = nb ? bordeHacia(nb, a) : b;
-      return [p0, lerp(p0, p3, 1 / 3), lerp(p0, p3, 2 / 3), p3];
+    const g0 = Math.atan2(e.mLienzo[1], e.mLienzo[0]) / RAD; // out= e in= giran con el scope
+    let out = e.outA == null ? null : e.outA + g0, inn = e.inA == null ? null : e.inA + g0;
+    if (e.bucle) {
+      const c = { above: 90, below: 270, left: 180, right: 0 }[e.bucle] ?? 90, n = na || nb;
+      const abre = 15, p0 = n ? borde(n, c + abre) : a, p3 = n ? borde(n, c - abre) : b, k = Math.max(3.13 * dist(p0, p3), e.minDist || 14.2);
+      const P = (q, g) => ({ x: q.x + k * Math.cos(g * RAD), y: q.y + k * Math.sin(g * RAD) });
+      return [p0, P(p0, c + abre), P(p3, c - abre), p3];
     }
+    const ang = Math.atan2(b.y - a.y, b.x - a.x) / RAD;
+    if (e.curvar) { out = ang + e.curvar; inn = ang + 180 - e.curvar; }
+    if (out == null && inn == null) {
+      const p0 = na ? bordeHacia(na, b) : a, p3 = nb ? bordeHacia(nb, a) : b;
+      const r = [p0, lerp(p0, p3, 1 / 3), lerp(p0, p3, 2 / 3), p3]; r.recta = true; return r;
+    }
+    if (out == null) out = 45; if (inn == null) inn = 135;
     const p0 = na ? borde(na, out) : a, p3 = nb ? borde(nb, inn) : b;
-    const k = 0.3915 * e.holgura * Math.hypot(p3.x - p0.x, p3.y - p0.y || 0) || 0.3915 * d;
+    const k = Math.max(0.3915 * e.holgura * dist(p0, p3), e.minDist || 0);
     return [p0, { x: p0.x + k * Math.cos(out * RAD), y: p0.y + k * Math.sin(out * RAD) }, { x: p3.x + k * Math.cos(inn * RAD), y: p3.y + k * Math.sin(inn * RAD) }, p3];
   }
-  const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   function puntoEn(seg, t) {
+    if (seg.punto) return seg.punto(t);
     if (seg.length === 4 && seg[1] && seg[2]) {
       const [p0, p1, p2, p3] = seg; const u = 1 - t;
       return { x: u ** 3 * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t ** 3 * p3.x, y: u ** 3 * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t ** 3 * p3.y };
@@ -1542,172 +2146,268 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
     const hijos = [];
     for (;;) {
       i = saltar(s, i);
-      if (!s.startsWith('child', i)) break;
+      if (!/^child\b/.test(s.slice(i, i + 6))) break;
       i += 5; i = saltar(s, i);
       let op = '';
       const o = opcEn(s, i); if (o) { op = o.txt; i = saltar(s, o.fin); }
+      if (s.startsWith('foreach', i) || s.startsWith('\\foreach', i)) { const f = leerForeach(s, i + (s[i] === '\\' ? 8 : 7), true); for (const c of f.cuerpos) hijos.push({ op, cuerpo: c.replace(/^\s*\{([\s\S]*)\}\s*$/, '$1') }); i = f.fin; continue; }
       const g = grupoEn(s, i);
-      if (!g) throw new Error('«child» sin «{…}»');
-      hijos.push({ op, cuerpo: g.txt }); i = g.fin;
+      hijos.push({ op, cuerpo: g ? g.txt : '' }); if (g) i = g.fin;
     }
     const eNivel = estiloDe(est, est.niveles[nivel] || '');
     const n = hijos.length;
     hijos.forEach((h, k) => {
       if (/\bmissing\b/.test(h.op)) return;
       const off = (k - (n - 1) / 2) * eNivel.hermanos;
-      const dir = { down: [off, -eNivel.nivel], up: [off, eNivel.nivel], right: [eNivel.nivel, -off], left: [-eNivel.nivel, -off] }[eNivel.crecer] || [off, -eNivel.nivel];
-      if (!(eNivel.crecer in { down: 1, up: 1, right: 1, left: 1 })) aviso(`grow=${eNivel.crecer} se muestra hacia abajo`);
-      const en = { x: padre.x + dir[0], y: padre.y + dir[1] };
+      const ang = { down: -90, up: 90, right: 0, left: 180, south: -90, north: 90, east: 0, west: 180 }[eNivel.crecer] ?? (Number.isFinite(+eNivel.crecer) ? +eNivel.crecer : -90);
+      const c = Math.cos(ang * RAD), sn = Math.sin(ang * RAD);
+      // los hermanos van en sentido antihorario respecto a la dirección de crecimiento
+      const v = aplicarV(est.mLienzo, { x: c * eNivel.nivel - sn * off, y: sn * eNivel.nivel + c * off });
+      const en = { x: padre.x + v.x, y: padre.y + v.y };
       const eh = estiloDe(eNivel, h.op);
       let cuerpo = h.cuerpo.trim();
       let hijo;
-      if (cuerpo.startsWith('node')) {
-        let j = 4, op = '', nombre = null;
+      const cab = /^(node|coordinate)\b/.exec(cuerpo);
+      if (cab) {
+        let j = cab[0].length, op = '', nombre = null;
         for (;;) {
           j = saltar(cuerpo, j);
           const o = opcEn(cuerpo, j); if (o) { op += (op ? ',' : '') + o.txt; j = o.fin; continue; }
           if (cuerpo[j] === '(') { const p = parEn(cuerpo, j); nombre = p.txt.trim(); j = p.fin; continue; }
           break;
         }
-        const g = grupoEn(cuerpo, j);
-        if (!g) throw new Error('Nodo hijo sin texto');
-        hijo = crearNodo({ ...eh, ancla: null, de: null, desplazar: null }, op, nombre, g.txt, en);
-        cuerpo = cuerpo.slice(g.fin);
-      } else if (cuerpo.startsWith('coordinate')) {
-        hijo = crearNodo(eh, 'coordinate', null, '', en);
-        cuerpo = cuerpo.slice(10).replace(/^\s*\([^)]*\)/, '');
+        const g = cab[1] === 'node' ? grupoEn(cuerpo, j) : null;
+        if (cab[1] === 'node' && !g) throw new Error('Nodo hijo sin texto');
+        hijo = crearNodo({ ...eh, ancla: null, de: null, desplazar: null }, (cab[1] === 'coordinate' ? 'coordinate,' : '') + op, nombre, g ? g.txt : '', en);
+        cuerpo = cuerpo.slice(g ? g.fin : j).trim();
       } else hijo = { x: en.x, y: en.y, w: 0, h: 0, forma: 'coordinate' };
+      if (/^child\b/.test(cuerpo)) { const f = arbol(cuerpo, 0, hijo, eh, nivel + 1); cuerpo = cuerpo.slice(f).trim(); }
+      let eA = eh; const rotulos = [];
+      const me = /^edge from parent\s*(?:path)?/.exec(cuerpo);
+      if (me) {
+        let j = saltar(cuerpo, me[0].length); const o = opcEn(cuerpo, j); if (o) { eA = estiloDe(eh, o.txt); j = saltar(cuerpo, o.fin); }
+        while (/^node\b/.test(cuerpo.slice(j))) { j = saltar(cuerpo, j + 4); let op = ''; const q = opcEn(cuerpo, j); if (q) { op = q.txt; j = saltar(cuerpo, q.fin); } const g = grupoEn(cuerpo, j); if (!g) break; rotulos.push([op, g.txt]); j = saltar(cuerpo, g.fin); }
+      } else if (cuerpo) aviso(`Dentro de «child» no se entiende «${cuerpo.slice(0, 20)}»`);
+      const ea = estilos.get('edge from parent'); if (ea && typeof ea === 'string') eA = estiloDe(eA, ea);
       const a = bordeHacia(padre, hijo), b = bordeHacia(hijo, padre);
-      elementos.push({ k: 'camino', segs: [['M', a], ['L', b]], est: resumenCamino(eh, 'draw'), flechas: false });
-      const resto = cuerpo.trim();
-      if (resto.startsWith('child')) arbol(resto, 0, hijo, eh, nivel + 1);
-      else if (resto && !/^edge from parent/.test(resto)) aviso(`Dentro de «child» no se entiende «${resto.slice(0, 20)}»`);
+      elementos.push({ k: 'camino', segs: [['M', a], ['L', b]], est: resumenCamino({ ...eA, rellenar: null, patron: null, dibujar: Array.isArray(eA.dibujar) ? eA.dibujar : 'actual' }, 'draw'), flechas: true });
+      for (const [op, t] of rotulos) { const q = estiloDe({ ...eA, pos: null }, op).pos ?? 0.5; crearNodo({ ...eA, ancla: null }, op, null, t, lerp(a, b, q)); }
     });
     return i;
   }
+  const punta = (f, e) => { if (!f) return f; const { def, ...r } = f; const p = def ? { ...e.tipoFlecha, ...(def.extra || {}), invertida: !!e.tipoFlecha.invertida !== !!f.invertida } : r; return { ...p, sig: punta(f.sig, e) }; };
   const resumenCamino = (e, tipo) => ({
-    dibujar: tipo === 'draw' || tipo === 'filldraw' || (tipo === 'fill' && false) ? (e.dibujar === 'ninguno' ? null : colorFinal(e.dibujar, e)) : (e.dibujar && e.dibujar !== 'ninguno' && tipo !== 'fill' ? colorFinal(e.dibujar, e) : null),
+    dibujar: tipo === 'draw' || tipo === 'filldraw' ? (e.dibujar === 'ninguno' ? null : colorFinal(e.dibujar, e)) : (e.dibujar && e.dibujar !== 'ninguno' ? colorFinal(e.dibujar, e) : null),
     // con «pattern», \fill solo pone la trama (salvo que se dé fill=color)
     rellenar: e.patron && !e.rellenoExplicito && !e.sombreado ? null : (tipo === 'fill' || tipo === 'filldraw' ? colorFinal(e.rellenar, e) : (e.rellenar ? colorFinal(e.rellenar, e) : null)) || (e.sombreado ? COLORES.lightgray : null),
-    lw: e.lw, dash: e.dash, flechaI: e.flechaI, flechaF: e.flechaF, opacDib: e.opac * e.opacDib, opacRel: e.opac * e.opacRel, redondeo: e.redondeo,
-    sombreado: e.sombreado,
+    lw: e.lw, dash: e.dash, flechaI: punta(e.flechaI, e), flechaF: punta(e.flechaF, e), opacDib: e.opac * e.opacDib, opacRel: e.opac * e.opacRel, redondeo: e.redondeo,
+    sombreado: e.sombreado, sombra: e.sombra,
     patron: e.patron, patronColor: e.patronColor || null, doble: e.doble, dobleDist: e.dobleDist, cap: e.cap, join: e.join, reglaPar: e.reglaPar, clips: e.clips || [],
   });
 
   // ── sentencias ──
-  const sustituir = (txt) => {
-    if (!macros.size) return txt;
-    let t = txt;
-    for (const [k, v] of [...macros].sort((a, b) => b[0].length - a[0].length)) t = t.replace(new RegExp(`\\\\${k}(?![a-zA-Z])`, 'g'), v);
-    return t;
-  };
+  const fuentesSueltas = /^(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|bfseries|itshape|sffamily|ttfamily)$/;
+  /** \ifthenelse{\equal{a}{b}}, {a < b}, \NOT, \AND, \OR · \ifnum a<b, \ifdim, \ifodd */
+  function condicion(t) {
+    t = sustituir(t).trim();
+    const o = /^([\s\S]+?)\\(or|OR|and|AND)\b([\s\S]+)$/.exec(t);
+    if (o) return /or/i.test(o[2]) ? condicion(o[1]) || condicion(o[3]) : condicion(o[1]) && condicion(o[3]);
+    if (/^\\(not|NOT)\b/.test(t)) return !condicion(t.slice(4));
+    if (t.startsWith('\\(')) return condicion(t.replace(/^\\\(|\\\)$/g, ''));
+    const e = /^\\equal\s*/.exec(t);
+    if (e) { const a = grupoEn(t, e[0].length), b = grupoEn(t, saltar(t, a.fin)); return a.txt.trim() === b.txt.trim(); }
+    const d = /^\\(lengthtest|isodd)\s*/.exec(t); if (d) { const g = grupoEn(t, d[0].length), x = g ? g.txt : t.slice(d[0].length); return d[1] === 'isodd' ? Math.abs(numero(x) % 2) === 1 : condicion(x); }
+    return !!numero(t.replace(/(?<![<>=!])=(?!=)/g, '=='));
+  }
+  /** Lee \if… … \else … \fi desde i; devuelve { si, no, fin }. */
+  function leerIf(s, i) {
+    let d = 0, corte = -1;
+    const re = /\\(if(?!thenelse)[a-z]*|else|fi)(?![a-zA-Z])/g; re.lastIndex = i;
+    let m;
+    while ((m = re.exec(s))) {
+      if (m[1] === 'fi') { if (d === 0) return { si: s.slice(i, corte < 0 ? m.index : corte), no: corte < 0 ? '' : s.slice(corte + 5, m.index), fin: m.index + 3 }; d--; }
+      else if (m[1] === 'else') { if (d === 0) corte = m.index; } else d++;
+    }
+    throw new Error('Falta \\fi');
+  }
+  function definirMacro(s, j, cmd) {
+    if (cmd === 'def' || cmd === 'edef' || cmd === 'gdef' || cmd === 'xdef') {
+      const m = /^\s*\\([a-zA-Z]+)\s*((?:#\d)*)\s*/.exec(s.slice(j)); if (!m) throw new Error(`\\${cmd} no entendido`);
+      const g = grupoEn(s, j + m[0].length); if (!g) throw new Error(`\\${cmd} no entendido`);
+      const n = m[2].length / 2;
+      macros.set(m[1], n ? { n, cuerpo: g.txt } : cmd === 'def' && new RegExp(`\\\\${m[1]}(?![a-zA-Z])`).test(g.txt) ? sustituir(g.txt) : cmd[0] === 'd' ? g.txt : sustituir(g.txt)); return g.fin;
+    }
+    const m = /^\*?\s*(?:\{\s*\\([a-zA-Z]+)\s*\}|\\([a-zA-Z]+))\s*(?:\[(\d)\])?\s*/.exec(s.slice(j)); if (!m) throw new Error(`\\${cmd} no entendido`);
+    let k = j + m[0].length, def = null;
+    const o = m[3] ? opcEn(s, k) : null; if (o) { def = o.txt; k = saltar(s, o.fin); }
+    const g = grupoEn(s, k); if (!g) throw new Error(`\\${cmd} no entendido`);
+    const nom = m[1] || m[2];
+    if (cmd === 'providecommand' && macros.has(nom)) return g.fin;
+    macros.set(nom, m[3] ? { n: +m[3], def, cuerpo: g.txt } : g.txt); return g.fin;
+  }
+  const ARGS = { tdplotsetmaincoords: 2, tdplotsetrotatedcoords: 3, tdplotsetcoord: 4, usetikzlibrary: 1, usepgfplotslibrary: 1, usepackage: 1, pgfplotsset: 1, pgfdeclarelayer: 1, pgfsetlayers: 1, RequirePackage: 1, ctikzset: 1, sisetup: 1, pgfmathsetseed: 1, pgfkeys: 1, tikzexternalize: 0, caption: 1, label: 1, vspace: 1, hspace: 1, pgfplotscolormap: 1, setlength: 2, newlength: 1, pagestyle: 1, geometry: 1 };
+  const NADA = new Set(['centering', 'noindent', 'par', 'relax', 'smallskip', 'medskip', 'bigskip', 'makeatletter', 'makeatother', 'hfill', 'quad', 'qquad', 'newpage', 'clearpage', 'leavevmode', 'resetcm', 'breakforeach', 'pgfplotsset']);
   function ejecutar(codigo, estBase, prof = 0) {
-    if (prof > 12) throw new Error('Demasiados niveles anidados');
-    const s = codigo;
+    const previo = ctxCoord; // quien llama a mitad de un camino sigue con sus coordenadas
+    try { ejecutarBloque(codigo, estBase, prof); } finally { ctxCoord = previo; }
+  }
+  function ejecutarBloque(codigo, estBase, prof) {
+    if (prof > 40) throw new Error('Demasiados niveles anidados');
+    let s = codigo;
     let i = 0;
     while (i < s.length) {
       i = saltar(s, i);
       if (i >= s.length) break;
-      if (++pasos > 200000) { aviso('El dibujo es demasiado grande: la vista previa se corta'); return; }
+      if (++pasos > 300000) { aviso('El dibujo es demasiado grande: se corta'); return; }
       const ini = i;
       try {
-        if (s[i] === ';') { i++; continue; }
-        if (s[i] === '{') { const g = grupoEn(s, i); ejecutar(g ? g.txt : '', { ...estBase }, prof + 1); i = g ? g.fin : s.length; continue; }
-        if (s.startsWith('\\begin{scope}', i)) {
-          let j = i + 13;
+        if (s[i] === ';' || s[i] === '}') { i++; continue; }
+        if (s[i] === '{') { const g = grupoEn(s, i); const m0 = new Map(macros); ejecutar(g ? g.txt : '', { ...estBase }, prof + 1); void m0; i = g ? g.fin : s.length; continue; }
+        const mEnv = /^\\begin\s*\{([a-zA-Z]+\*?)\}/.exec(s.slice(i, i + 60));
+        if (mEnv) {
+          const env = mEnv[1];
+          let j = i + mEnv[0].length;
+          const esEje = /^(axis|semilogyaxis|semilogxaxis|loglogaxis|polaraxis)$/.test(env);
           const o = opcEn(s, saltar(s, j)); let op = '';
           if (o) { op = o.txt; j = o.fin; }
-          const f = buscarFinScope(s, j);
-          ejecutar(s.slice(j, f.cuerpo), estiloDe(estBase, op, 'scope'), prof + 1);
-          i = f.fin; continue;
+          let capa = null;
+          if (env === 'pgfonlayer') { const g = grupoEn(s, saltar(s, j)); if (g) { capa = g.txt; j = g.fin; } }
+          const f = finEntorno(s, j, env);
+          const cuerpo = s.slice(j, f.cuerpo);
+          i = f.fin;
+          if (esEje) { ctxCoord = ctxDe(estBase); dibujarEje(ctxExtra, env, sustituir(op), cuerpo, estBase, prof, defectoEje); continue; }
+          if (env === 'groupplot') { aviso('groupplot se dibuja como un solo eje'); dibujarEje(ctxExtra, 'axis', sustituir(op), cuerpo.replace(/\\nextgroupplot/g, ''), estBase, prof, defectoEje); continue; }
+          if (!/^(scope|tikzpicture|circuitikz|pgfonlayer|center|figure|document|minipage|adjustbox|scaletikzpicturetowidth)$/.test(env)) { aviso(`El entorno «${env}» no se dibuja`); continue; }
+          // estilos y macros definidos dentro del scope no salen de él
+          const guardaE = new Map(estilos), guardaM = new Map(macros), ini2 = elementos.length;
+          const eS = env === 'figure' || env === 'minipage' || env === 'center' ? { ...estBase } : estiloDe(estBase, cada('every scope') + op, 'scope');
+          ejecutar(cuerpo, eS, prof + 1);
+          estilos = guardaE; macros.clear(); for (const [a, b] of guardaM) macros.set(a, b);
+          if (eS.fondo || (capa && /background|fondo|back|below/.test(capa))) elementos.unshift(...elementos.splice(ini2));
+          continue;
         }
-        const mEje = /^\\begin\{(axis|semilogyaxis|semilogxaxis|loglogaxis|polaraxis)\}/.exec(s.slice(i));
-        if (mEje) {
-          let j = i + mEje[0].length;
-          const o = opcEn(s, saltar(s, j)); let op = '';
-          if (o) { op = o.txt; j = o.fin; }
-          const fin = s.indexOf(`\\end{${mEje[1]}}`, j);
-          if (fin < 0) throw new Error(`Falta \\end{${mEje[1]}}`);
-          if (mEje[1] === 'polaraxis') aviso('polaraxis se muestra como ejes cartesianos');
-          ejecutarEje(mEje[1], op, s.slice(j, fin), estBase, prof);
-          i = fin + mEje[1].length + 6; continue;
-        }
-        const m = /^\\([a-zA-Z]+)\*?/.exec(s.slice(i));
+        const m = /^\\([a-zA-Z@]+)\*?/.exec(s.slice(i, i + 80));
         if (!m) { const f = finSentencia(s, i); aviso(`No se entiende «${s.slice(i, Math.min(f, i + 30)).trim()}»`); i = f; continue; }
         const cmd = m[1];
         let j = i + m[0].length;
-        if (cmd === 'foreach') { i = foreach(s, j, estBase, prof); continue; }
+        if (cmd === 'end') { const g = grupoEn(s, saltar(s, j)); i = g ? g.fin : j; continue; }
+        if (cmd === 'foreach') {
+          const f = leerForeach(s, j);
+          for (const c of f.cuerpos) ejecutar(c, { ...estBase }, prof + 1);
+          i = f.fin; continue;
+        }
         // \tikzset cambia los ajustes del resto del scope (y define estilos)
         if (cmd === 'tikzset') { const g = grupoEn(s, saltar(s, j)); if (g) { aplicarOpciones(estBase, g.txt, 'set'); i = g.fin; } else i = finSentencia(s, i); continue; }
         if (cmd === 'tikzstyle') {
           const g = grupoEn(s, saltar(s, j));
-          const f = finSentencia(s, i);
-          if (g) { const resto = s.slice(g.fin, f); const o = /=\s*\[([\s\S]*)\]/.exec(resto); if (o) estilos.set(g.txt.trim(), o[1]); }
-          i = f; continue;
+          if (!g) { i = finSentencia(s, i); continue; }
+          let k = saltar(s, g.fin); const mas = s[k] === '+'; if (mas) k++; if (s[k] === '=') k = saltar(s, k + 1);
+          const o = opcEn(s, k); const nom = g.txt.trim();
+          if (o) { const pr = estilos.get(nom); estilos.set(nom, (mas && typeof pr === 'string' ? pr + ',' : '') + o.txt); i = o.fin; } else i = finSentencia(s, i);
+          continue;
         }
-        if (cmd === 'pgfmathsetmacro' || cmd === 'pgfmathtruncatemacro') {
+        if (/^pgfmath(set|truncate|set\w*)macro$/.test(cmd) || cmd === 'pgfmathsetlengthmacro' || cmd === 'pgfmathsetlength') {
           j = saltar(s, j);
-          const n = /^\\([a-zA-Z]+)|^\{\\([a-zA-Z]+)\}/.exec(s.slice(j));
+          const n = /^\\([a-zA-Z]+)|^\{\s*\\([a-zA-Z]+)\s*\}/.exec(s.slice(j));
           if (!n) throw new Error('pgfmathsetmacro sin nombre');
           j = saltar(s, j + n[0].length);
-          const g = grupoEn(s, j);
-          let v = numero(sustituir(g.txt));
-          if (cmd === 'pgfmathtruncatemacro') v = Math.trunc(v);
-          macros.set(n[1] || n[2], String(+v.toFixed(6)));
+          const g = grupoEn(s, j); if (!g) throw new Error('pgfmathsetmacro sin valor');
+          const r = evaluar(sustituir(g.txt));
+          macros.set(n[1] || n[2], /truncate/.test(cmd) ? String(Math.trunc(r.v + (Math.abs(r.v - Math.round(r.v)) < 1e-9 ? Math.sign(r.v) * 1e-9 : 0))) : cifra(r.v) + (/length/.test(cmd) ? 'pt' : ''));
           i = g.fin; continue;
         }
-        if (cmd === 'def' || cmd === 'newcommand' || cmd === 'renewcommand') {
-          const mm = /^\s*\{?\\([a-zA-Z]+)\}?\s*\{([^{}]*)\}/.exec(s.slice(j));
-          if (!mm) throw new Error(`\\${cmd} complejo`);
-          macros.set(mm[1], mm[2]); i = j + mm[0].length; continue;
+        if (cmd === 'pgfmathparse' || cmd === 'pgfmathresult') { const g = grupoEn(s, saltar(s, j)); if (g) { macros.set('pgfmathresult', cifra(numero(sustituir(g.txt)))); i = g.fin; } else i = j; continue; }
+        if (cmd === 'let' || cmd === 'global') { const l = /^\s*\\([a-zA-Z]+)\s*=?\s*\\([a-zA-Z]+)/.exec(s.slice(j)); if (cmd === 'global') { i = j; continue; } if (!l) throw new Error('\\let no entendido'); if (macros.has(l[2])) macros.set(l[1], macros.get(l[2])); else macros.set(l[1], '\\' + l[2]); i = j + l[0].length; continue; }
+        if (/^([egx]?def|(re)?newcommand|providecommand|DeclareMathOperator)$/.test(cmd)) { i = cmd === 'DeclareMathOperator' ? finSentencia(s, i) : definirMacro(s, j, cmd); continue; }
+        if (cmd === 'tikzmath') {
+          const g = grupoEn(s, saltar(s, j)); if (!g) throw new Error('\\tikzmath sin «{…}»');
+          for (const x of g.txt.split(';')) { const q = /^\s*(?:(?:int|real|integer|let)\s+)?\\([a-zA-Z]+)\s*=\s*([\s\S]+)$/.exec(x); if (q) macros.set(q[1], cifra(numero(sustituir(q[2])))); else if (x.trim() && !/^\s*(int|real|coordinate)\b/.test(x)) aviso(`\\tikzmath: no se entiende «${x.trim().slice(0, 30)}»`); }
+          i = saltar(s, g.fin); if (s[i] === ';') i++; continue;
+        }
+        if (cmd === 'ifthenelse') {
+          const a = grupoEn(s, saltar(s, j)), b = a && grupoEn(s, saltar(s, a.fin)), c = b && grupoEn(s, saltar(s, b.fin)); if (!c) throw new Error('\\ifthenelse incompleto');
+          s = s.slice(0, i) + ' ' + (condicion(a.txt) ? b.txt : c.txt) + ' ' + s.slice(c.fin); continue;
+        }
+        if (/^if(num|dim|odd|x|case)$/.test(cmd)) {
+          let c, k;
+          if (cmd === 'ifodd') { const q = /^\s*(\\[a-zA-Z]+|-?\d+)\s*(?:\\relax)?/.exec(s.slice(j)); c = Math.abs(numero(sustituir(q[1])) % 2) === 1; k = j + q[0].length; }
+          else { const q = /^\s*((?:\\[a-zA-Z]+|-?[\d.]+(?:\s*pt|\s*cm)?|\{[^}]*\})\s*(?:pt|cm)?)\s*([<>=]?)\s*((?:\\[a-zA-Z]+|-?[\d.]+)\s*(?:pt|cm)?)\s*(?:\\relax)?/.exec(s.slice(j)); if (!q) throw new Error(`\\${cmd} no entendido`); const a = numero(sustituir(q[1])), b = numero(sustituir(q[3])); c = q[2] === '<' ? a < b : q[2] === '>' ? a > b : Math.abs(a - b) < 1e-9; k = j + q[0].length; }
+          const f = leerIf(s, k); s = s.slice(0, i) + ' ' + (c ? f.si : f.no) + ' ' + s.slice(f.fin); continue;
         }
         if (cmd === 'definecolor') {
           const a = grupoEn(s, saltar(s, j)), b = a && grupoEn(s, saltar(s, a.fin)), c = b && grupoEn(s, saltar(s, b.fin));
           if (!c) throw new Error('\\definecolor incompleto');
           const vals = c.txt.split(',').map(Number);
-          const modelo = b.txt.trim();
-          if (modelo === 'RGB') propios[a.txt.trim()] = vals;
-          else if (modelo === 'rgb') propios[a.txt.trim()] = vals.map((x) => x * 255);
-          else if (modelo === 'HTML') { const h = c.txt.trim(); propios[a.txt.trim()] = [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16)); }
-          else if (modelo === 'gray') propios[a.txt.trim()] = [vals[0] * 255, vals[0] * 255, vals[0] * 255];
+          const modelo = b.txt.trim(), nom = a.txt.trim();
+          if (modelo === 'RGB') propios[nom] = vals;
+          else if (modelo === 'rgb') propios[nom] = vals.map((x) => x * 255);
+          else if (modelo === 'HTML') { const h = c.txt.trim(); propios[nom] = [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16)); }
+          else if (modelo === 'gray') propios[nom] = [vals[0] * 255, vals[0] * 255, vals[0] * 255];
+          else if (modelo === 'cmyk') propios[nom] = [0, 1, 2].map((k) => 255 * (1 - vals[k]) * (1 - vals[3]));
+          else if (modelo === 'hsb') { const [h, q, v] = vals; propios[nom] = [5, 3, 1].map((n) => { const k = (n + h * 6) % 6; return 255 * (v - v * q * Math.max(0, Math.min(k, 4 - k, 1))); }); }
           else aviso(`Modelo de color «${modelo}» no soportado`);
           i = c.fin; continue;
         }
         if (cmd === 'colorlet') {
           const a = grupoEn(s, saltar(s, j)), b = a && grupoEn(s, saltar(s, a.fin));
-          if (b) { const col = colorRGB(b.txt, propios); if (col) propios[a.txt.trim()] = col; i = b.fin; } else i = finSentencia(s, i);
+          if (b) { const col = colorDe(b.txt); if (col) propios[a.txt.trim()] = col; i = b.fin; } else i = finSentencia(s, i);
           continue;
         }
+        if (cmd === 'color') { const g = grupoEn(s, saltar(s, j)); if (g) { const c = colorDe(g.txt); if (c) estBase.color = c; i = g.fin; } else i = j; continue; }
         // órdenes de preámbulo con argumentos entre llaves y sin «;»
-        const ARGS = { tdplotsetmaincoords: 2, tdplotsetrotatedcoords: 3, usetikzlibrary: 1, usepgfplotslibrary: 1, pgfplotsset: 1, usepackage: 1 };
-        if (ARGS[cmd]) {
+        if (cmd in ARGS) {
           let k = saltar(s, j);
           const o = opcEn(s, k); if (o) k = saltar(s, o.fin);
           const grupos = [];
           for (let n = 0; n < ARGS[cmd]; n++) { const g = grupoEn(s, k); if (!g) break; grupos.push(g.txt); k = saltar(s, g.fin); }
           if (s[k] === ';') k++;
           if (cmd === 'tdplotsetmaincoords' && grupos.length === 2) definirTdplot(numero(sustituir(grupos[0])), numero(sustituir(grupos[1])));
-          else if (cmd === 'tdplotsetrotatedcoords') aviso('\\tdplotsetrotatedcoords no se muestra en la vista previa');
+          else if (cmd === 'tdplotsetrotatedcoords' && grupos.length === 3 && tdBase) {
+            // ejes girados: Rz(α)·Ry(β)·Rz(γ)
+            const [a, b, c] = grupos.map((g) => numero(sustituir(g)) * RAD), [ca, sa, cb, sb, cc, sc] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(c), Math.sin(c)];
+            const R = [[ca * cb * cc - sa * sc, sa * cb * cc + ca * sc, -sb * cc], [-ca * cb * sc - sa * cc, -sa * cb * sc + ca * cc, sb * sc], [ca * sb, sa * sb, cb]];
+            estiloEjes('tdplot_rotated_coords', R.map((f) => [0, 1].map((q) => f.reduce((t, v, e) => t + v * tdBase[e][q], 0))));
+          } else if (cmd === 'tdplotsetcoord') {
+            // \tdplotsetcoord{P}{r}{θ}{φ}: aquí el nombre va entre paréntesis en TikZ: (P)
+            const n = /^\s*\{?\(?([^(){}]+)\)?\}?\s*\{([^{}]*)\}\s*\{([^{}]*)\}\s*\{([^{}]*)\}/.exec(s.slice(j)); if (n) { tdCoord(n[1].trim(), ...n.slice(2).map((x) => numero(sustituir(x))), estBase); k = j + n[0].length; }
+          } else if (cmd === 'pgfplotsset' && grupos[0]) for (const x of dividirComas(sustituir(grupos[0]))) { const q = igualEn(x); defectoEje[(q < 0 ? x : x.slice(0, q)).trim()] = q < 0 ? true : sinLlaves(x.slice(q + 1).trim()); }
+          else if (cmd === 'pgfmathsetseed') { /* las figuras son siempre reproducibles */ }
           i = k; continue;
+        }
+        if (NADA.has(cmd)) { i = j; continue; }
+        if (fuentesSueltas.test(cmd)) { fuenteDe(estBase, '\\' + cmd); i = j; continue; }
+        if (cmd === 'resizebox' || cmd === 'scalebox' || cmd === 'adjustbox') { let k = j; const n = cmd === 'resizebox' ? 3 : 2; let g = null; for (let q = 0; q < n; q++) { g = grupoEn(s, saltar(s, k)); if (!g) break; k = g.fin; } if (g) { s = s.slice(0, i) + g.txt + s.slice(g.fin); } else i = j; continue; }
+        const mac = macros.get(cmd);
+        if (mac != null) {
+          if (typeof mac === 'function') { // macros de tikz-extras.js: generan TikZ
+            const { args, fin } = leerArgs(s, j, mac.args, mac.def); const txt = mac(...args.map(sustituir), ctxExtra);
+            let k = saltar(s, fin); if (s[k] === ';') k++;
+            if (txt) { const g2 = new Map(estilos); ejecutar(txt, { ...estBase }, prof + 1); estilos = g2; }
+            i = k; continue;
+          }
+          const e = expandirMacro(s, j, mac); s = s.slice(0, i) + ' ' + e.txt + ' ' + s.slice(e.fin); continue;
         }
         const f = finSentencia(s, i);
         const sent = sustituir(s.slice(j, f).replace(/;$/, ''));
+        ctxCoord = ctxDe(estBase);
         switch (cmd) {
-          case 'draw': case 'fill': case 'filldraw': case 'path': case 'shade': case 'shadedraw': case 'clip': case 'pattern': {
+          case 'draw': case 'fill': case 'filldraw': case 'path': case 'shade': case 'shadedraw': case 'clip': case 'pattern': case 'useasboundingbox': case 'graph': {
+            if (cmd === 'graph') { aviso('\\graph no se dibuja: usa \\node y \\draw'); break; }
             let tipo = cmd;
             if (cmd === 'shade' || cmd === 'shadedraw') tipo = cmd === 'shade' ? 'fill' : 'filldraw';
             if (cmd === 'pattern') tipo = 'path';
+            if (cmd === 'useasboundingbox') { const n0 = elementos.length; camino('path', '[draw] ' + sent, estBase, prof); for (const el of elementos.slice(n0)) if (el.k === 'camino') { el.est.dibujar = null; el.soloCaja = true; } break; }
             let eb = { ...estBase };
             if (tipo === 'fill' || tipo === 'filldraw') eb = { ...eb, rellenar: eb.rellenar || 'actual' };
             if (tipo === 'filldraw' || tipo === 'draw') eb = { ...eb, dibujar: eb.dibujar === 'ninguno' ? 'ninguno' : eb.dibujar || 'actual' };
             if (cmd === 'shade' || cmd === 'shadedraw') { eb.rellenar = COLORES.lightgray; eb.sombreado = eb.sombreado || { tipo: 'axis', horiz: false, a: COLORES.gray, b: COLORES.white, ang: 0 }; }
             if (cmd === 'pattern') eb.patron = eb.patron || { nombre: 'north east lines' };
             ultimoClip = null;
-            camino(tipo, sent, eb);
+            camino(tipo, sent, eb, prof);
             if (cmd === 'clip' && ultimoClip) { estBase.clips = [...(estBase.clips || []), ultimoClip]; ultimoClip = null; }
             break;
           }
-          case 'node': {
+          case 'node': case 'matrix': case 'coordinate': {
             // \node[opc] (nombre) at (x,y) {texto};  — y también el orden (nombre) [opc]
             let k = 0, op = '', nombre = null, at = null;
             for (;;) {
@@ -1717,77 +2417,76 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
               if (sent.startsWith('at', k)) { k = saltar(sent, k + 2); const p = parEn(sent, k); if (!p) throw new Error('«at» sin coordenada'); at = p.txt; k = p.fin; continue; }
               break;
             }
+            const en = at != null ? coord(at) : aplicar(estBase.mLienzo, { x: 0, y: 0 });
+            if (cmd === 'coordinate') { crearNodo(estBase, 'coordinate,' + op, nombre, '', en); break; }
             const g = grupoEn(sent, k);
-            if (!g) throw new Error('\\node sin texto «{…}»');
-            ctxCoord = ctxDe(estBase);
-            const en = at ? coord(at) : aplicar(estBase.matriz, { x: 0, y: 0 });
-            const nodo = crearNodo({ ...estBase }, op, nombre, g.txt, en);
-            const resto = sent.slice(g.fin).trim();
-            if (resto.startsWith('child')) arbol(resto, 0, nodo, estiloDe(estBase, op), 1);
-            else if (resto) camino('path', `(${nombre || '0,0'}) ${resto}`, estBase);
+            if (!g && !/node contents/.test(op)) throw new Error(`\\${cmd} sin texto «{…}»`);
+            const e0 = { ...estBase };
+            const nodo = crearNodo(e0, op, nombre, g ? g.txt : '', en, cmd === 'matrix' ? { matrizNodos: /matrix of math nodes/.test(op) ? 'mate' : /matrix of nodes/.test(op) ? 'texto' : 'libre' } : {});
+            const resto = g ? sent.slice(g.fin).trim() : '';
+            if (/^child\b/.test(resto)) arbol(resto, 0, nodo, estiloDe(estBase, op), 1);
+            else if (resto) { const tmp = nombre || '§n'; nodos.set(tmp, nodo); camino('path', `(${tmp}) ${resto}`, estBase, prof); }
             break;
           }
-          case 'coordinate': {
-            let k = 0, op = '', nombre = null, at = null;
-            for (;;) {
-              k = saltar(sent, k);
-              const o = opcEn(sent, k); if (o) { op += o.txt; k = o.fin; continue; }
-              if (sent[k] === '(') { const p = parEn(sent, k); nombre = p.txt.trim(); k = p.fin; continue; }
-              if (sent.startsWith('at', k)) { k = saltar(sent, k + 2); const p = parEn(sent, k); at = p.txt; k = p.fin; continue; }
-              break;
-            }
-            ctxCoord = ctxDe(estBase);
-            crearNodo(estBase, 'coordinate,' + op, nombre, '', at ? coord(at) : { x: 0, y: 0 });
-            break;
-          }
-          case 'matrix': aviso('\\matrix no se muestra en la vista previa'); break;
           case 'pic': {
-            let k = 0, op = '';
+            let k = 0, op = '', at = null;
             for (;;) {
               k = saltar(sent, k);
               const o = opcEn(sent, k); if (o) { op += (op ? ',' : '') + o.txt; k = o.fin; continue; }
               if (sent[k] === '(') { const p = parEn(sent, k); k = p.fin; continue; }
-              if (sent.startsWith('at', k)) { k = saltar(sent, k + 2); const p = parEn(sent, k); k = p ? p.fin : k + 1; continue; }
+              if (sent.startsWith('at', k)) { k = saltar(sent, k + 2); const p = parEn(sent, k); if (p) { at = coord(p.txt); k = p.fin; } else k++; continue; }
               break;
             }
             const g = grupoEn(sent, k);
             if (!g) throw new Error('\\pic sin «{…}»');
-            dibujarPic(estBase, op, g.txt);
+            dibujarPic(estBase, op, g.txt, at);
             break;
           }
-          case 'pgfplotstableread': aviso('\\pgfplotstableread no se muestra en la vista previa'); break;
-          default: aviso(`\\${cmd} no se muestra en la vista previa`);
+          case 'tikzfillbetween': aviso('\\tikzfillbetween: usa \\addplot fill between[of=A and B]'); break;
+          default: aviso(`\\${cmd} no se reconoce y se omite`);
+            // una orden suelta sin «;» no se lleva por delante la sentencia siguiente
+            if (/\\(draw|node|fill|path|begin|foreach|coordinate)\b/.test(s.slice(j, f))) { i = j + s.slice(j, f).search(/\\(draw|node|fill|filldraw|path|begin|foreach|coordinate)\b/); continue; }
         }
         i = f;
       } catch (e) {
         aviso(e.message || String(e));
         ctxCoord = ctxDe(estBase);
-        const f = finSentencia(s, ini);
-        i = Math.max(f, ini + 1);
+        const f = s.startsWith('\\foreach', ini) ? finForeach(s, ini) : finSentencia(s, ini);
+        i = Math.max(f, ini + 1, i > ini && /^\\begin/.test(s.slice(ini, ini + 6)) ? i : 0);
       }
     }
   }
-  function buscarFinScope(s, j) {
-    let d = 1, k = j;
-    const re = /\\(begin|end)\{scope\}/g; re.lastIndex = j;
-    let m;
-    while ((m = re.exec(s))) { if (m[1] === 'begin') d++; else if (--d === 0) return { cuerpo: m.index, fin: m.index + m[0].length }; k = re.lastIndex; }
-    throw new Error('Falta \\end{scope}');
+  function tdCoord(nombre, r, th, ph, est) {
+    const n = nombre.replace(/[()]/g, ''), [st, ct, sp, cp] = [Math.sin(th * RAD), Math.cos(th * RAD), Math.sin(ph * RAD), Math.cos(ph * RAD)];
+    const x = r * st * cp, y = r * st * sp, z = r * ct, c = ctxDe(est), P = (a, b, d) => { const q = punto({ v: a }, { v: b }, { v: d }, c); return { ...q, w: 0, h: 0, forma: 'coordinate' }; };
+    for (const [suf, a, b, d] of [['', x, y, z], ['x', x, 0, 0], ['y', 0, y, 0], ['z', 0, 0, z], ['xy', x, y, 0], ['xz', x, 0, z], ['yz', 0, y, z]]) nodos.set(n + suf, P(a, b, d));
   }
-  function foreach(s, j, estBase, prof) {
+  function finEntorno(s, j, env) {
+    let d = 1, m;
+    const re = new RegExp(`\\\\(begin|end)\\s*\\{${env.replace('*', '\\*')}\\}`, 'g'); re.lastIndex = j;
+    while ((m = re.exec(s))) { if (m[1] === 'begin') d++; else if (--d === 0) return { cuerpo: m.index, fin: m.index + m[0].length }; }
+    aviso(`Falta \\end{${env}}`);
+    return { cuerpo: s.length, fin: s.length };
+  }
+  /** Lee un \foreach desde después de la palabra: { cuerpos: textos ya sustituidos, fin }. `enCamino`: el cuerpo es un trozo de camino. */
+  function leerForeach(s, j, enCamino = false) {
     // \foreach \x [count=\i] in {…} {…}   ·   \foreach \x/\y in {…} \draw …;
     const mv = /^\s*((?:\\[a-zA-Z]+\s*\/?\s*)+)/.exec(s.slice(j));
     if (!mv) throw new Error('\\foreach sin variable');
     const vars = mv[1].split('/').map((x) => x.trim().replace(/^\\/, ''));
     j += mv[0].length;
     j = saltar(s, j);
-    let contar = null;
+    let contar = null, op = [];
     const o = opcEn(s, j);
-    if (o) {
-      const c = /count\s*=\s*\\([a-zA-Z]+)(?:\s+from\s+(-?\d+))?/.exec(o.txt);
-      if (c) contar = { v: c[1], desde: c[2] ? +c[2] : 1 };
-      if (/evaluate|remember|parse/.test(o.txt)) aviso('Opciones avanzadas de \\foreach: se ignoran en la vista previa');
-      j = saltar(s, o.fin);
+    if (o) { op = dividirComas(o.txt); j = saltar(s, o.fin); }
+    const evals = [], recuerda = [];
+    for (const x of op) {
+      let m;
+      if ((m = /^count\s*=\s*\\([a-zA-Z]+)(?:\s+from\s+(-?\d+))?$/.exec(x))) contar = { v: m[1], desde: m[2] ? +m[2] : 1 };
+      else if ((m = /^evaluate\s*=\s*\{?\s*\\([a-zA-Z]+)\s*(?:as\s*\\([a-zA-Z]+)\s*(?:\(([^)]*)\))?\s*(?:using\s*([\s\S]+?))?)?\s*\}?$/.exec(x))) evals.push({ de: m[1], a: m[2] || m[1], expr: m[4] || `\\${m[1]}`, int: false });
+      else if ((m = /^remember\s*=\s*\\([a-zA-Z]+)\s+as\s+\\([a-zA-Z]+)\s*(?:\(\s*initially\s+([\s\S]*?)\s*\))?$/.exec(x))) recuerda.push({ de: m[1], a: m[2], ini: m[3] ?? null });
+      else if (/^(parse|expand list|var)/.test(x)) continue;
+      else aviso(`Opción de \\foreach no reconocida: «${x}»`);
     }
     if (!s.startsWith('in', j)) throw new Error('\\foreach sin «in»');
     j = saltar(s, j + 2);
@@ -1797,27 +2496,32 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
     else { const m = /^\\([a-zA-Z]+)/.exec(s.slice(j)); if (!m || !macros.has(m[1])) throw new Error('Lista de \\foreach no reconocida'); listaTxt = macros.get(m[1]); j += m[0].length; }
     j = saltar(s, j);
     let cuerpo, fin;
-    if (s[j] === '{') { const b = grupoEn(s, j); cuerpo = b.txt; fin = b.fin; }
-    else if (s.startsWith('\\foreach', j)) { fin = finForeach(s, j); cuerpo = s.slice(j, fin); }
+    if (s[j] === '{') { const b = grupoEn(s, j); if (!b) throw new Error('\\foreach sin cerrar'); cuerpo = b.txt; fin = b.fin; }
+    else if (s.startsWith('\\foreach', j)) { fin = enCamino ? leerForeach(s, j + 8, true).fin : finForeach(s, j); cuerpo = s.slice(j, fin); }
+    else if (enCamino) throw new Error('El \\foreach de un camino necesita su contenido entre llaves');
     else { fin = finSentencia(s, j); cuerpo = s.slice(j, fin); }
     const valores = expandirLista(sustituir(listaTxt));
-    if (valores.length > 2000) throw new Error('\\foreach con demasiados valores');
-    valores.forEach((val, k) => {
-      const partes = vars.length > 1 ? dividirBarra(val) : [val];
-      let c = cuerpo;
-      const reemplazos = vars.map((v, n) => [v, partes[n] ?? partes[partes.length - 1]]);
-      if (contar) reemplazos.push([contar.v, String(contar.desde + k)]);
-      for (const [v, x] of reemplazos.sort((a, b) => b[0].length - a[0].length)) c = c.replace(new RegExp(`\\\\${v}(?![a-zA-Z])`, 'g'), () => x);
-      ejecutar(c, { ...estBase }, prof + 1);
+    if (valores.length > 3000) throw new Error('\\foreach con demasiados valores');
+    const memo = {};
+    const cuerpos = valores.map((val, k) => {
+      const partes = vars.length > 1 ? dividirBarra(val) : [sinLlaves(val)];
+      const amb = new Map(vars.map((v, n) => [v, partes[n] ?? partes[partes.length - 1]]));
+      if (contar) amb.set(contar.v, String(contar.desde + k));
+      for (const r of recuerda) amb.set(r.a, r.a in memo ? memo[r.a] : r.ini ?? '');
+      const pon = (t) => { for (const [v, x] of [...amb].sort((a, b) => b[0].length - a[0].length)) t = t.replace(new RegExp(`\\\\${v}(?![a-zA-Z])`, 'g'), () => x); return t; };
+      for (const e of evals) { const r = evaluar(sustituir(pon(e.expr))); amb.set(e.a, cifra(r.v)); }
+      for (const r of recuerda) memo[r.a] = amb.get(r.de) ?? sustituir('\\' + r.de);
+      return pon(cuerpo);
     });
-    return fin;
+    return { cuerpos, fin };
   }
-  const dividirBarra = (v) => { const out = []; let d = 0, ini = 0; for (let i = 0; i < v.length; i++) { const c = v[i]; if ('{(['.includes(c)) d++; else if ('})]'.includes(c)) d--; else if (c === '/' && d === 0) { out.push(v.slice(ini, i)); ini = i + 1; } } out.push(v.slice(ini)); return out.map((x) => x.trim().replace(/^\{([\s\S]*)\}$/, '$1')); };
+  const dividirBarra = (v) => { const out = []; let d = 0, ini = 0; for (let i = 0; i < v.length; i++) { const c = v[i]; if (c === '\\') { i++; continue; } if ('{(['.includes(c)) d++; else if ('})]'.includes(c)) d--; else if (c === '/' && d === 0) { out.push(v.slice(ini, i)); ini = i + 1; } } out.push(v.slice(ini)); return out.map((x) => sinLlaves(x.trim())); };
   function expandirLista(txt) {
     const items = dividirComas(txt);
     const out = [];
+    const esNum = (t) => { try { return Number.isFinite(numero(t)); } catch { return false; } };
     for (let k = 0; k < items.length; k++) {
-      if (items[k] !== '...') { out.push(items[k]); continue; }
+      if (items[k] !== '...' && items[k] !== '\\ldots' && items[k] !== '\\dots' && items[k] !== '…') { out.push(items[k]); continue; }
       const fin = items[k + 1];
       const a = out[out.length - 1], b = out.length > 1 ? out[out.length - 2] : null;
       if (a == null || fin == null) throw new Error('«...» mal usado en \\foreach');
@@ -1825,306 +2529,122 @@ export function interpretarTikz(src, { opc = '', medir = null } = {}) {
         for (let c = a.charCodeAt(0) + 1; c <= fin.charCodeAt(0); c++) out.push(String.fromCharCode(c));
       } else {
         const va = numero(a), vf = numero(fin);
-        const paso = b != null && !Number.isNaN(Number(b)) ? va - numero(b) : (vf >= va ? 1 : -1);
+        const paso = b != null && esNum(b) ? va - numero(b) : (vf >= va ? 1 : -1);
         if (!paso) throw new Error('Paso cero en \\foreach');
-        const n = Math.floor((vf - va) / paso + 1e-9);
-        if (n > 2000) throw new Error('\\foreach con demasiados valores');
-        for (let q = 1; q <= n; q++) out.push(String(+(va + paso * q).toFixed(10)));
+        const n = Math.floor((vf - va) / paso + 1e-6);
+        if (n > 3000) throw new Error('\\foreach con demasiados valores');
+        for (let q = 1; q <= n; q++) out.push(String(+(va + paso * q).toFixed(8)));
       }
       k++;
     }
     return out;
   }
 
-  // ── pgfplots básico: \begin{axis}[…] \addplot … \end{axis} ──
-  function ejecutarEje(entorno, opcTxt, cuerpo, estBase, prof) {
-    const op = {};
-    for (const o of dividirComas(opcTxt || '')) {
-      let tap = o;
-      for (let r = 0; r < 4; r++) tap = tap.replace(/\{[^{}]*\}|\[[^[\]]*\]/g, (x) => '_'.repeat(x.length));
-      const ig = tap.indexOf('=');
-      if (ig < 0) op[o.trim()] = true;
-      else op[o.slice(0, ig).trim().replace(/\*$/, '')] = o.slice(ig + 1).trim().replace(/^\{([\s\S]*)\}$/, '$1');
-    }
-    const logX = entorno === 'semilogxaxis' || entorno === 'loglogaxis' || op.xmode === 'log';
-    const logY = entorno === 'semilogyaxis' || entorno === 'loglogaxis' || op.ymode === 'log';
-    const dominio = op.domain ? op.domain.split(':').map((x) => numero(x)) : [-5, 5];
-    const muestras = op.samples ? Math.max(2, Math.min(400, Math.round(numero(op.samples)))) : 25;
-    const QUITAR = /^(domain|samples|samples at|y domain|forget plot|unbounded coords|restrict [xy] to domain|mark options|every mark|legend image post style|variable|[xy] filter|error bars|point meta|nodes near coords|const plot|ycomb|xcomb|sharp plot|jump mark left|jump mark right|table|x index|y index|x|y|trig format plots|scatter|scatter src|mesh|surf|shader|bar width|ybar|xbar)$/;
-    const limpiar = (t) => dividirComas(t || '').filter((o) => !QUITAR.test(o.replace(/\s*=[\s\S]*$/, '').trim())).join(',');
-    const evalCon = (expr, x) => numero(expr.replace(/\\x(?![a-zA-Z])/g, `(${x})`).replace(/(?<![a-zA-Z\\])x(?![a-zA-Z])/g, `(${x})`));
-
-    // 1) recorrer el cuerpo
-    const planos = [], leyendas = [], extras = [];
-    let leyendaLista = op['legend entries'] ? dividirComas(op['legend entries']).map((x) => x.replace(/^\{([\s\S]*)\}$/, '$1')) : null;
-    let ciclo = 0, i = 0;
-    const s = cuerpo;
-    while (i < s.length) {
-      i = saltar(s, i);
-      if (i >= s.length) break;
-      if (s[i] === ';') { i++; continue; }
-      const m = /^\\([a-zA-Z]+)(\+?)/.exec(s.slice(i));
-      if (!m) { const f = finSentencia(s, i); aviso(`No se entiende «${s.slice(i, Math.min(f, i + 30)).trim()}»`); i = f; continue; }
-      const cmd = m[1];
-      if (cmd === 'addplot' || cmd === 'addplot3') {
-        const f = finSentencia(s, i);
-        const sent = s.slice(i + m[0].length, f).replace(/;\s*$/, '').trim();
-        i = f;
-        if (cmd === 'addplot3') { aviso('\\addplot3 (3D) no se muestra en la vista previa'); continue; }
-        let k = 0, opc = '', conOpc = false;
-        const o = opcEn(sent, saltar(sent, 0)); if (o) { opc = o.txt; k = o.fin; conOpc = true; }
-        let resto = sent.slice(k).trim();
-        const cerrado = /\\closedcycle/.test(resto);
-        resto = resto.replace(/\\closedcycle/g, '').trim();
-        const local = {};
-        for (const x of dividirComas(opc)) { const kv = /^([^=]+?)\s*=\s*([\s\S]*)$/.exec(x); if (kv) local[kv[1].trim()] = kv[2].trim().replace(/^\{([\s\S]*)\}$/, '$1'); }
-        const dom = local.domain ? local.domain.split(':').map((x) => numero(x)) : dominio;
-        const n = local.samples ? Math.max(2, Math.min(400, Math.round(numero(local.samples)))) : muestras;
-        const pts = [];
-        try {
-          if (resto.startsWith('coordinates')) {
-            const g = grupoEn(resto, saltar(resto, 11));
-            if (!g) throw new Error('coordinates sin lista');
-            for (const c of g.txt.matchAll(/\(([^()]*)\)/g)) { const [x, y] = dividirComas(c[1]); pts.push({ x: numero(x), y: numero(y) }); }
-          } else if (resto.startsWith('table')) {
-            let r = saltar(resto, 5);
-            const oo = opcEn(resto, r); const topt = {};
-            if (oo) { for (const x of dividirComas(oo.txt)) { const kv = /^([^=]+?)\s*=\s*(.+)$/.exec(x); if (kv) topt[kv[1].trim()] = kv[2].trim(); } r = saltar(resto, oo.fin); }
-            const g = grupoEn(resto, r);
-            if (!g) throw new Error('\\addplot table: solo se muestran tablas escritas entre llaves');
-            const filas = g.txt.split(/\\\\|\n/).map((x) => x.trim()).filter(Boolean).map((x) => x.split(/[\s,]+/));
-            let cab = null;
-            if (filas.length && filas[0].some((c) => Number.isNaN(Number(c)))) cab = filas.shift();
-            const col = (nombre, idx, def) => { if (nombre && cab) { const j = cab.indexOf(nombre); if (j >= 0) return j; } return idx != null ? Number(idx) : def; };
-            const cx = col(topt.x || local.x, topt['x index'], 0), cy = col(topt.y || local.y, topt['y index'], 1);
-            for (const f2 of filas) pts.push({ x: Number(f2[cx]), y: Number(f2[cy]) });
-          } else {
-            const ex = resto.replace(/^expression\s*/, '').trim();
-            const g = ex[0] === '{' ? grupoEn(ex, 0) : null;
-            const par = !g && ex[0] === '(' ? parEn(ex, 0) : null;
-            if (!g && !par) throw new Error(`\\addplot no entendido: «${resto.slice(0, 30)}»`);
-            const [ea, eb2] = par ? dividirComas(par.txt).map((x) => x.replace(/^\{([\s\S]*)\}$/, '$1')) : [null, g.txt];
-            for (let q = 0; q < n; q++) {
-              const x = dom[0] + (dom[1] - dom[0]) * q / (n - 1);
-              try { pts.push({ x: ea ? evalCon(ea, x) : x, y: evalCon(eb2, x) }); } catch { pts.push({ x: NaN, y: NaN }); }
-            }
-          }
-        } catch (e) { aviso(e.message || String(e)); continue; }
-        planos.push({ pts, opc, ciclo: !conOpc || m[2] === '+' ? ciclo++ : null, cerrado });
-        continue;
-      }
-      if (cmd === 'addlegendentry') {
-        const g = grupoEn(s, saltar(s, i + m[0].length));
-        if (g) { leyendas[planos.length - 1] = g.txt; i = g.fin; } else i = finSentencia(s, i);
-        continue;
-      }
-      if (cmd === 'legend') {
-        const g = grupoEn(s, saltar(s, i + m[0].length));
-        if (g) { leyendaLista = dividirComas(g.txt).map((x) => x.replace(/^\{([\s\S]*)\}$/, '$1')); i = g.fin; } else i = finSentencia(s, i);
-        continue;
-      }
-      const f = cmd === 'foreach' ? finForeach(s, i) : finSentencia(s, i);
-      extras.push(s.slice(i, f));
-      i = f;
-    }
-
-    // 2) límites y escala
-    const fx = (x) => (logX ? Math.log10(x) : x), fy = (y) => (logY ? Math.log10(y) : y);
-    const datos = planos.flatMap((p) => p.pts).filter((p) => Number.isFinite(fx(p.x)) && Number.isFinite(fy(p.y)));
-    const lim = (k, vals, def) => (op[k] != null ? numero(op[k]) : vals.length ? (k.endsWith('min') ? Math.min(...vals) : Math.max(...vals)) : def);
-    let xmin = lim('xmin', datos.map((p) => p.x), dominio[0]), xmax = lim('xmax', datos.map((p) => p.x), dominio[1]);
-    let ymin = lim('ymin', datos.map((p) => p.y), 0), ymax = lim('ymax', datos.map((p) => p.y), 1);
-    let X0 = fx(xmin), X1 = fx(xmax), Y0 = fy(ymin), Y1 = fy(ymax);
-    if (!(X1 - X0 > 1e-12)) { X0 -= 1; X1 += 1; }
-    if (!(Y1 - Y0 > 1e-12)) { Y0 -= 1; Y1 += 1; }
-    const ampliarLim = op.enlargelimits === true || op.enlargelimits === 'true' ? 0.1 : (op.enlargelimits && !Number.isNaN(Number(op.enlargelimits)) ? Number(op.enlargelimits) : 0);
-    if (ampliarLim) {
-      const dx = (X1 - X0) * ampliarLim, dy = (Y1 - Y0) * ampliarLim;
-      if (op.xmin == null) X0 -= dx; if (op.xmax == null) X1 += dx; if (op.ymin == null) Y0 -= dy; if (op.ymax == null) Y1 += dy;
-    }
-    const soloEje = op['scale only axis'] === true;
-    let W = op.width ? longitud(op.width, 1) - (soloEje ? 0 : 45) : 195;
-    let H = op.height ? longitud(op.height, 1) - (soloEje ? 0 : 45) : 162;
-    W = Math.max(30, W); H = Math.max(30, H);
-    if (op['axis equal'] || op['axis equal image']) H = W * (Y1 - Y0) / (X1 - X0);
-    const CX = (x) => (fx(x) - X0) / (X1 - X0) * W, CY = (y) => (fy(y) - Y0) / (Y1 - Y0) * H;
-    const pt = (v) => `${+v.toFixed(3)}pt`;
-    const P = (x, y) => `(${pt(x)},${pt(y)})`;
-
-    // marcas de los ejes
-    const formato = (v) => {
-      if (Math.abs(v) < 1e-12) return '0';
-      const a = Math.abs(v);
-      if (a >= 1e5 || a < 1e-3) { const e = Math.floor(Math.log10(a)); const mnt = +(v / 10 ** e).toPrecision(3); return (mnt === 1 ? '' : mnt === -1 ? '-' : `${mnt}\\cdot `) + `10^{${e}}`; }
-      return String(+v.toPrecision(6));
-    };
-    const marcas = (clave, A, B, log) => {
-      const v = op[clave];
-      if (v === '\\empty' || v === '' || v === '{}') return [];
-      if (v === 'data') return [...new Set(datos.map((p) => (clave === 'xtick' ? p.x : p.y)))];
-      if (typeof v === 'string') { try { return expandirLista(v).map((x) => numero(x)); } catch { /* se calculan */ } }
-      if (log) { const out = []; for (let e = Math.ceil(A - 1e-9); e <= B + 1e-9; e++) out.push(10 ** e); return out; }
-      const bruto = (B - A) / 5, base = 10 ** Math.floor(Math.log10(bruto));
-      let paso = base;
-      for (const f of [1, 2, 2.5, 5, 10]) { if (bruto <= f * base * 1.0001) { paso = f * base; break; } }
-      const out = [];
-      for (let t = Math.ceil(A / paso - 1e-9) * paso; t <= B + paso * 1e-9; t += paso) out.push(+t.toPrecision(12));
-      return out;
-    };
-    const xt = marcas('xtick', X0, X1, logX).filter((x) => Number.isFinite(CX(x)) && CX(x) >= -0.01 && CX(x) <= W + 0.01);
-    const yt = marcas('ytick', Y0, Y1, logY).filter((y) => Number.isFinite(CY(y)) && CY(y) >= -0.01 && CY(y) <= H + 0.01);
-    const etiquetasX = op.xticklabels ? dividirComas(op.xticklabels).map((x) => x.replace(/^\{([\s\S]*)\}$/, '$1')) : null;
-    const etiquetasY = op.yticklabels ? dividirComas(op.yticklabels).map((x) => x.replace(/^\{([\s\S]*)\}$/, '$1')) : null;
-    const txtX = (v, k) => (etiquetasX ? etiquetasX[k] ?? '' : `$${logX ? `10^{${Math.round(Math.log10(v))}}` : formato(v)}$`);
-    const txtY = (v, k) => (etiquetasY ? etiquetasY[k] ?? '' : `$${logY ? `10^{${Math.round(Math.log10(v))}}` : formato(v)}$`);
-
-    const tipoEjes = String(op['axis lines'] || op['axis x line'] || 'box').replace(/\*$/, '');
-    const G = [];
-    const rejilla = op.grid === true || op.grid === 'major' || op.grid === 'both' || op.xmajorgrids === true || op.ymajorgrids === true;
-    if (rejilla) {
-      for (const x of xt) G.push(`\\draw[gray!25, very thin] ${P(CX(x), 0)} -- ${P(CX(x), H)};`);
-      for (const y of yt) G.push(`\\draw[gray!25, very thin] ${P(0, CY(y))} -- ${P(W, CY(y))};`);
-    }
-    ejecutar(G.join('\n'), { ...estBase }, prof + 1);
-
-    // 3) curvas, recortadas al área del eje
-    const clipId = ++contClip;
-    elementos.push({ k: 'clip', id: clipId, segs: [['M', aplicar(estBase.matriz, { x: 0, y: 0 })], ['L', aplicar(estBase.matriz, { x: W, y: 0 })], ['L', aplicar(estBase.matriz, { x: W, y: H })], ['L', aplicar(estBase.matriz, { x: 0, y: H })], ['Z']], sinCaja: true });
-    const CICLO = ['blue,mark=*', 'red,mark=square*', 'brown!60!black,mark=otimes*', 'black,mark=star', 'blue,mark=diamond*', 'red,densely dashed,mark=*', 'brown!60!black,densely dashed,mark=square*'];
-    const estilosPlano = [];
-    planos.forEach((pl) => {
-      const estilo = [pl.ciclo != null ? CICLO[pl.ciclo % CICLO.length] : '', limpiar(pl.opc)].filter(Boolean).join(',');
-      estilosPlano.push(estilo);
-      const tramos = [[]];
-      for (const p of pl.pts) {
-        const X = CX(p.x), Y = CY(p.y);
-        if (Number.isFinite(X) && Number.isFinite(Y) && Math.abs(Y) < 1e5 && Math.abs(X) < 1e5) tramos[tramos.length - 1].push({ X, Y });
-        else if (tramos[tramos.length - 1].length) tramos.push([]);
-      }
-      const L = [];
-      for (const t of tramos) {
-        if (!t.length) continue;
-        const lista = t.map((q) => P(q.X, q.Y)).join(' ');
-        if (pl.cerrado) {
-          const y0 = Math.max(0, Math.min(H, CY(logY ? 10 ** Y0 : 0)));
-          L.push(`\\draw[${estilo}] plot coordinates {${lista}} -- ${P(t[t.length - 1].X, y0)} -- ${P(t[0].X, y0)} -- cycle;`);
-        } else L.push(`\\draw[${estilo}] plot coordinates {${lista}};`);
-      }
-      ejecutar(L.join('\n'), { ...estBase, clips: [...(estBase.clips || []), clipId] }, prof + 1);
-    });
-
-    // 4) otras órdenes del cuerpo (\draw, \node…) en coordenadas de los datos
-    if (extras.length) {
-      const eD = { ...estBase };
-      eD.mLienzo = mult(estBase.mLienzo || ID, [1, 0, 0, 1, -X0 / (X1 - X0) * W, -Y0 / (Y1 - Y0) * H]);
-      eD.ex = { x: W / ((X1 - X0) * PT_CM), y: 0 }; eD.ey = { x: 0, y: H / ((Y1 - Y0) * PT_CM) };
-      rehacerMatriz(eD);
-      let txt = extras.join('\n');
-      txt = txt.replace(/rel axis cs:\s*([^,()]+?)\s*,\s*([^()]+?)\s*\)/g, (_, a, b) => `${X0 + numero(a) * (X1 - X0)},${Y0 + numero(b) * (Y1 - Y0)})`);
-      if (logX || logY) aviso('En ejes logarítmicos, \\draw y \\node dentro del eje pueden quedar desplazados');
-      ejecutar(txt, eD, prof + 1);
-    }
-
-    // 5) ejes, marcas y rótulos
-    const A = [];
-    const ancho = (t) => medirTxt(htmlDeTexto(t), 9, {}).w;
-    let margenY = 0;
-    const flecha = '-{Stealth[length=4pt]}';
-    if (tipoEjes === 'box') {
-      A.push(`\\draw ${P(0, 0)} rectangle ${P(W, H)};`);
-      xt.forEach((x, k) => { const X = CX(x); A.push(`\\draw ${P(X, 0)} -- ${P(X, 3)}; \\draw ${P(X, H)} -- ${P(X, H - 3)};`); A.push(`\\node[below, font=\\small] at ${P(X, 0)} {${txtX(x, k)}};`); });
-      yt.forEach((y, k) => { const Y = CY(y); A.push(`\\draw ${P(0, Y)} -- ${P(3, Y)}; \\draw ${P(W, Y)} -- ${P(W - 3, Y)};`); A.push(`\\node[left, font=\\small] at ${P(0, Y)} {${txtY(y, k)}};`); margenY = Math.max(margenY, ancho(txtY(y, k))); });
-    } else if (tipoEjes === 'left') {
-      A.push(`\\draw[${flecha}] ${P(0, 0)} -- ${P(W + 8, 0)};`, `\\draw[${flecha}] ${P(0, 0)} -- ${P(0, H + 8)};`);
-      xt.forEach((x, k) => { const X = CX(x); A.push(`\\draw ${P(X, 0)} -- ${P(X, 3)};`, `\\node[below, font=\\small] at ${P(X, 0)} {${txtX(x, k)}};`); });
-      yt.forEach((y, k) => { const Y = CY(y); A.push(`\\draw ${P(0, Y)} -- ${P(3, Y)};`, `\\node[left, font=\\small] at ${P(0, Y)} {${txtY(y, k)}};`); margenY = Math.max(margenY, ancho(txtY(y, k))); });
-    } else if (tipoEjes === 'middle' || tipoEjes === 'center') {
-      const Yc = Math.max(0, Math.min(H, CY(logY ? 1 : 0))), Xc = Math.max(0, Math.min(W, CX(logX ? 1 : 0)));
-      A.push(`\\draw[${flecha}] ${P(0, Yc)} -- ${P(W + 8, Yc)};`, `\\draw[${flecha}] ${P(Xc, 0)} -- ${P(Xc, H + 8)};`);
-      xt.forEach((x, k) => { const X = CX(x); if (Math.abs(X - Xc) < 0.5 && yt.length) return; A.push(`\\draw ${P(X, Yc - 2)} -- ${P(X, Yc + 2)};`, `\\node[below, font=\\small] at ${P(X, Yc - 1)} {${txtX(x, k)}};`); });
-      yt.forEach((y, k) => { const Y = CY(y); if (Math.abs(Y - Yc) < 0.5 && xt.length) return; A.push(`\\draw ${P(Xc - 2, Y)} -- ${P(Xc + 2, Y)};`, `\\node[left, font=\\small] at ${P(Xc - 1, Y)} {${txtY(y, k)}};`); });
-      if (op.xlabel) A.push(`\\node[anchor=west] at ${P(W + 9, Yc)} {${op.xlabel}};`);
-      if (op.ylabel) A.push(`\\node[anchor=south] at ${P(Xc, H + 9)} {${op.ylabel}};`);
-    }
-    if (tipoEjes !== 'middle' && tipoEjes !== 'center') {
-      if (op.xlabel) A.push(`\\node[below] at ${P(W / 2, xt.length && tipoEjes !== 'none' ? -14 : -2)} {${op.xlabel}};`);
-      if (op.ylabel) A.push(`\\node[rotate=90, anchor=south] at ${P(-(margenY + (yt.length && tipoEjes !== 'none' ? 7 : 2)), H / 2)} {${op.ylabel}};`);
-    }
-    if (op.title) A.push(`\\node[above] at ${P(W / 2, H + (tipoEjes === 'middle' || tipoEjes === 'center' ? 12 : 2))} {${op.title}};`);
-
-    // leyenda
-    const entradas = planos.map((_, k) => (leyendaLista ? leyendaLista[k] : leyendas[k])).map((t, k) => ({ t, k })).filter((e) => e.t != null && e.t !== '');
-    if (entradas.length) {
-      const fila = 12, anchoT = Math.max(...entradas.map((e) => ancho(e.t))), bw = anchoT + 32, bh = entradas.length * fila + 6;
-      const pos = String(op['legend pos'] || 'north east');
-      const x0 = /west/.test(pos) ? 4 : /outer/.test(pos) ? W + 10 : W - bw - 4;
-      const yTop = /south/.test(pos) ? bh + 4 : H - 4;
-      A.push(`\\draw[fill=white] ${P(x0, yTop - bh)} rectangle ${P(x0 + bw, yTop)};`);
-      entradas.forEach((e, n) => {
-        const yy = yTop - 3 - fila / 2 - n * fila, est = estilosPlano[e.k];
-        if (!/only marks/.test(est)) A.push(`\\draw[${est}, mark=none] ${P(x0 + 4, yy)} -- ${P(x0 + 22, yy)};`);
-        if (/mark\s*=\s*(?!none)/.test(est) || /only marks/.test(est)) A.push(`\\draw[${est}, only marks] plot coordinates {${P(x0 + 13, yy)}};`);
-        A.push(`\\node[anchor=west, font=\\small] at ${P(x0 + 25, yy)} {${e.t}};`);
-      });
-    }
-    ejecutar(A.join('\n'), { ...estBase }, prof + 1);
-  }
+  /** Lo que usan tikz-ejes.js y tikz-extras.js. */
+  const ctxExtra = {
+    aviso, elementos, nodos, macros, estilos: () => estilos, caminosNombrados, ID, PT_CM,
+    evaluar, numero, longitud, dividirComas, grupoEn, opcEn, parEn, saltar, finSentencia, finForeach, igualEn, expandirLista, sustituir, ejecutar, estiloDe, aplicarOpciones, nuevoEstilo, rehacerMatriz, resumenCamino,
+    aplicar, invertir, mult, crearNodo, colorDe, ponerMarca, recorrido, aplanar, suave, cortes, dibujarMarcas, decorarSegs, coord: (t, est) => { const p = ctxCoord; ctxCoord = ctxDe(est); try { return coord(t); } finally { ctxCoord = p; } },
+    componerTexto, nuevoClip: () => ++contClip, cajaDe: (l) => cajaDe(l), leerForeach, cada,
+    camino: (cmd, txt, est, prof) => camino(cmd, txt, est, prof),
+  };
 
   // ── ejecución ──
+  const base = nuevoEstilo();
   // \tdplotsetmaincoords suele ir antes del tikzpicture: el estilo debe existir al leer sus opciones
-  const mTd = /\\tdplotsetmaincoords\s*\{([^{}]*)\}\s*\{([^{}]*)\}/.exec(src);
+  const limpio = quitarComentarios(src);
+  const mTd = /\\tdplotsetmaincoords\s*\{([^{}]*)\}\s*\{([^{}]*)\}/.exec(limpio);
   if (mTd) { try { definirTdplot(numero(mTd[1]), numero(mTd[2])); } catch { /* se avisa al ejecutarlo */ } }
-  const base = aplicarOpciones(nuevoEstilo(), opc, 'picture');
+  try {
+    // las opciones pueden usar estilos o macros del preámbulo: \tikzset, \def… van delante del dibujo
+    if (opc) for (const m of limpio.matchAll(/\\tikzset\s*(?=\{)/g)) { const g = grupoEn(limpio, m.index + m[0].length); if (g) aplicarOpciones(nuevoEstilo(), g.txt, 'set'); }
+    if (opc && opc.includes('\\')) for (const m of limpio.matchAll(/\\(def|newcommand|renewcommand)(?![a-zA-Z])/g)) { try { definirMacro(limpio, m.index + m[0].length, m[1]); } catch { /* se avisa después */ } }
+  } catch { /* se avisa al ejecutarlo */ }
+  aplicarOpciones(base, cada('every picture') + opc, 'picture');
   ctxCoord = ctxDe(base);
-  try { ejecutar(quitarComentarios(src), base); } catch (e) { aviso(e.message || String(e)); }
+  try { ejecutar(limpio, base); } catch (e) { aviso(e.message || String(e)); }
 
-  // flechas y caja
-  let caja = null;
-  const ampliar = (x, y, m = 0) => {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    if (!caja) caja = { x0: x - m, y0: y - m, x1: x + m, y1: y + m };
-    else { caja.x0 = Math.min(caja.x0, x - m); caja.y0 = Math.min(caja.y0, y - m); caja.x1 = Math.max(caja.x1, x + m); caja.y1 = Math.max(caja.y1, y + m); }
-  };
-  // cajas de los recortes (\clip): lo recortado no amplía el dibujo
-  const cajaClip = new Map();
-  for (const el of elementos) {
-    if (el.k !== 'clip') continue;
-    const pts = el.segs.flatMap((sg) => sg.slice(1)).filter(Boolean);
-    if (!pts.length) continue;
-    cajaClip.set(el.id, { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) });
-  }
-  for (const el of elementos) {
-    if (el.k === 'clip') {
-      if (!el.sinCaja) for (const sg of el.segs) for (const p of sg.slice(1)) if (p) ampliar(p.x, p.y);
-      continue;
-    }
-    let c = null;
-    const meter = (x, y, m = 0) => {
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      if (!c) c = { x0: x - m, y0: y - m, x1: x + m, y1: y + m };
-      else { c.x0 = Math.min(c.x0, x - m); c.y0 = Math.min(c.y0, y - m); c.x1 = Math.max(c.x1, x + m); c.y1 = Math.max(c.y1, y + m); }
-    };
-    if (el.k === 'nodo') {
-      const g = (el.giro || 0) * RAD, cs = Math.cos(g), sn = Math.sin(g);
-      for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const x = dx * el.w / 2, y = dy * el.h / 2;
-        meter(el.x + x * cs - y * sn, el.y + x * sn + y * cs);
+  // un punto imposible (p. ej. x = 0 en un eje logarítmico) no puede estropear el resto del dibujo
+  const finito = (el) => (el.k === 'nodo' ? Number.isFinite(el.x + el.y + el.w + el.h) : !el.segs.some((sg) => sg.slice(1).some((p) => !Number.isFinite(p.x + p.y))));
+  if (!elementos.every(finito)) { const buenos = elementos.filter(finito); elementos.length = 0; elementos.push(...buenos); aviso('Se omitió un trazo con coordenadas imposibles (¿logaritmo de cero o división por cero?)'); }
+
+  // ── puntas de flecha y caja ──
+  function cajaDe(lista) {
+    let caja = null;
+    const cajaClip = new Map();
+    const unir = (c, x, y, m = 0) => { if (!Number.isFinite(x) || !Number.isFinite(y)) return c; if (!c) return { x0: x - m, y0: y - m, x1: x + m, y1: y + m }; c.x0 = Math.min(c.x0, x - m); c.y0 = Math.min(c.y0, y - m); c.x1 = Math.max(c.x1, x + m); c.y1 = Math.max(c.y1, y + m); return c; };
+    for (const el of elementos) if (el.k === 'clip' && !cajaClip.has(el.id)) { let c = null; c = cajaSegs(el.segs, c, 0, unir); if (c) cajaClip.set(el.id, c); }
+    for (const el of lista) {
+      if (el.k === 'clip') { continue; }
+      let c = null;
+      if (el.k === 'nodo') {
+        const g = (el.giro || 0) * RAD, cs = Math.cos(g), sn = Math.sin(g), v = el.est.dibujar || el.est.rellenar || el.est.patron, m = el.est.dibujar ? el.est.lw / 2 : 0;
+        if (!v && !el.texto && !el.html) { if (lista === elementos) continue; }
+        for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = dx * el.w / 2, y = dy * el.h / 2; c = unir(c, el.x + x * cs - y * sn, el.y + x * sn + y * cs, m); }
+        if (el.est.sombra) c = unir(unir(c, c.x1 + el.est.sombra.dx, c.y1 + el.est.sombra.dy), c.x0 + el.est.sombra.dx, c.y0 + el.est.sombra.dy);
+      } else {
+        const visible = el.est.dibujar || el.est.rellenar || el.est.patron || el.soloCaja;
+        const m = el.est.dibujar ? (el.est.lw || 0) / 2 + (el.est.doble ? (el.est.dobleDist || 0.6) / 2 + (el.est.lw || 0.4) / 2 : 0) : 0;
+        prepararPuntas(el);
+        if (!el.est.sinTrazo && visible) c = cajaSegs(el.segs, c, m, unir);
+        for (const pu of el.puntas || []) c = cajaSegs(pu.segs, c, pu.tr / 2 || 0, unir);
       }
-    } else {
-      const m = (el.est.lw || 0.4) / 2 + (el.est.doble ? (el.est.dobleDist || 0.6) / 2 + (el.est.lw || 0.4) / 2 : 0);
-      if (!el.est.sinTrazo) for (const sg of el.segs) for (const p of sg.slice(1)) if (p) meter(p.x, p.y, m);
-      if (el.flechas && el.est.dibujar) el.puntas = puntas(el);
-      for (const pu of el.puntas || []) for (const p of pu.pts) meter(p.x, p.y, pu.r || m);
+      if (!c) continue;
+      for (const id of el.est.clips || []) {
+        const k = cajaClip.get(id); if (!k) continue;
+        c = { x0: Math.max(c.x0, k.x0), y0: Math.max(c.y0, k.y0), x1: Math.min(c.x1, k.x1), y1: Math.min(c.y1, k.y1) };
+      }
+      if (c.x1 < c.x0 || c.y1 < c.y0) continue;
+      caja = unir(unir(caja, c.x0, c.y0), c.x1, c.y1);
     }
-    if (!c) continue;
-    for (const id of el.est.clips || []) {
-      const k = cajaClip.get(id); if (!k) continue;
-      c = { x0: Math.max(c.x0, k.x0), y0: Math.max(c.y0, k.y0), x1: Math.min(c.x1, k.x1), y1: Math.min(c.y1, k.y1) };
-    }
-    if (c.x1 < c.x0 || c.y1 < c.y0) continue;
-    ampliar(c.x0, c.y0); ampliar(c.x1, c.y1);
+    return caja;
   }
+  const caja = cajaDe(elementos);
   return { elementos, caja, avisos: [...avisos] };
+}
+/** Caja ajustada de un camino (extremos reales de las Bézier, no sus puntos de control). */
+function cajaSegs(segs, c, m, unir) {
+  let p0 = null;
+  for (const sg of segs) {
+    if (sg[0] === 'Z') continue;
+    const p = sg[sg.length - 1];
+    c = unir(c, p.x, p.y, m);
+    if (sg[0] === 'C' && p0) for (const e of ['x', 'y']) {
+      const [a, b, d, f] = [p0[e], sg[1][e], sg[2][e], p[e]];
+      const A = -a + 3 * b - 3 * d + f, B = 2 * (a - 2 * b + d), C = b - a;
+      const ts = Math.abs(A) < 1e-9 ? (Math.abs(B) < 1e-9 ? [] : [-C / B]) : (() => { const D = B * B - 4 * A * C; return D < 0 ? [] : [(-B + Math.sqrt(D)) / (2 * A), (-B - Math.sqrt(D)) / (2 * A)]; })();
+      for (const t of ts) if (t > 0 && t < 1) { const u = 1 - t; c = unir(c, u ** 3 * p0.x + 3 * u * u * t * sg[1].x + 3 * u * t * t * sg[2].x + t ** 3 * p.x, u ** 3 * p0.y + 3 * u * u * t * sg[1].y + 3 * u * t * t * sg[2].y + t ** 3 * p.y, m); }
+    }
+    p0 = p;
+  }
+  return c;
+}
+/** Calcula las puntas de un camino abierto y acorta el trazo hasta donde empiezan. Solo el último tramo lleva puntas, como en TikZ. */
+function prepararPuntas(el) {
+  if (el.puntas) return;
+  el.puntas = el.puntasFijas || [];
+  const e = el.est;
+  if (!el.flechas || !e.dibujar || (!e.flechaI && !e.flechaF) || !el.segs.length) return;
+  let k0 = el.segs.length - 1; while (k0 > 0 && el.segs[k0][0] !== 'M') k0--;
+  const sub = el.segs.slice(k0);
+  if (sub.length < 2 || sub[sub.length - 1][0] === 'Z') return;
+  const interior = e.doble ? e.dobleDist || 0.6 : 0;
+  const ult = sub[sub.length - 1], fin = ult[ult.length - 1], ini = sub[0][1];
+  const antes = ult[0] === 'C' ? [ult[2], ult[1], sub[sub.length - 2][sub[sub.length - 2].length - 1]].find((p) => dist(p, fin) > 1e-6) : sub.slice(0, -1).reverse().map((x) => x[x.length - 1]).find((p) => p && dist(p, fin) > 1e-6);
+  const sig = sub[1][0] === 'C' ? sub[1].slice(1).find((p) => dist(p, ini) > 1e-6) : sub.slice(1).map((x) => x[x.length - 1]).find((p) => p && dist(p, ini) > 1e-6);
+  const out = []; let r0 = 0, r1 = 0;
+  // En una curva la punta se orienta según la cuerda entre su base y su extremo: así el trazo entra centrado en ella
+  // aunque el arco sea pequeño.
+  const poner = (spec, ext, desde, camino) => {
+    const con = (o) => { const d = dist(o, ext); return colocarPuntas(spec, ext, (ext.x - o.x) / d, (ext.y - o.y) / d, e.lw, interior); };
+    let q = con(desde);
+    if (q.recorte > 0.5 && camino[camino.length - 1][0] === 'C') { const c = recortarFin(camino, q.recorte), u = c[c.length - 1], b = u[u.length - 1]; if (dist(b, ext) > q.recorte / 2) q = con(b); }
+    out.push(...q.puntas); return q.recorte;
+  };
+  if (e.flechaF && antes) r1 = poner(e.flechaF, fin, antes, sub);
+  if (e.flechaI && sig) r0 = poner(e.flechaI, ini, sig, invertirCamino(sub.map((x) => x.slice())));
+  el.puntas = out;
+  el.segsTrazo = [...el.segs.slice(0, k0), ...acortar(sub, r0, r1)];
 }
 
 function invertir(m) {
@@ -2156,78 +2676,26 @@ function arco(c, rx, ry, a0, a1, m) {
   }
   return out;
 }
-function redondeado(segs, x0, y0, x1, y1, r) {
-  r = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
-  const k = 0.5522847498 * r;
-  segs.push(['M', { x: x0 + r, y: y0 }], ['L', { x: x1 - r, y: y0 }], ['C', { x: x1 - r + k, y: y0 }, { x: x1, y: y0 + r - k }, { x: x1, y: y0 + r }],
-    ['L', { x: x1, y: y1 - r }], ['C', { x: x1, y: y1 - r + k }, { x: x1 - r + k, y: y1 }, { x: x1 - r, y: y1 }],
-    ['L', { x: x0 + r, y: y1 }], ['C', { x: x0 + r - k, y: y1 }, { x: x0, y: y1 - r + k }, { x: x0, y: y1 - r }],
-    ['L', { x: x0, y: y0 + r }], ['C', { x: x0, y: y0 + r - k }, { x: x0 + r - k, y: y0 }, { x: x0 + r, y: y0 }], ['Z']);
-}
-/** Curva suave (Catmull-Rom) por los puntos, para «plot[smooth]». */
-function suave(segs, pts) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    segs.push(['C', { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 }, { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 }, p2]);
+/** Curva suave por los puntos («plot[smooth]»): misma regla de tensión que pgf. */
+function suave(segs, pts, tension = 0.55, cerrada = false) {
+  const k = 0.2775 * tension, n = pts.length;
+  const T = (i) => { const a = cerrada ? pts[(i - 1 + n) % n] : pts[i - 1], b = cerrada ? pts[(i + 1) % n] : pts[i + 1]; return a && b ? { x: (b.x - a.x) * k, y: (b.y - a.y) * k } : { x: 0, y: 0 }; };
+  for (let i = 0; i < (cerrada ? n : n - 1); i++) {
+    const p = pts[i], q = pts[(i + 1) % n], t0 = T(i), t1 = T((i + 1) % n);
+    segs.push(['C', { x: p.x + t0.x, y: p.y + t0.y }, { x: q.x - t1.x, y: q.y - t1.y }, q]);
   }
-}
-
-/** Puntas de flecha al principio y al final de un camino abierto. */
-function puntas(el) {
-  const out = [];
-  const segs = el.segs;
-  if (!segs.length || segs[segs.length - 1][0] === 'Z') return out;
-  const e = el.est;
-  const hacer = (spec, p, dir) => {
-    if (!spec) return;
-    const sp = typeof spec === 'string' ? { t: spec } : spec;
-    const tipo = sp.t;
-    const n = Math.hypot(dir.x, dir.y);
-    if (!n) return;
-    const ux = dir.x / n, uy = dir.y / n, px = -uy, py = ux;
-    const esc = sp.esc || 1;
-    const L = (sp.largo || (2.6 + 2.6 * e.lw) * (tipo === 'triangulo' || tipo === 'kite' ? 1.15 : 1)) * esc;
-    const W = sp.ancho ? sp.ancho * esc / 2 : L * (tipo === 'to' ? 0.75 : tipo === 'triangulo' ? 0.5 : tipo === 'kite' ? 0.45 : 0.62);
-    const P = (a, b) => ({ x: p.x - ux * a + px * b, y: p.y - uy * a + py * b });
-    const ab = !!sp.abierta;
-    if (tipo === 'barra') out.push({ tipo: 'linea', pts: [P(0, W), P(0, -W)] });
-    else if (tipo === 'circulo') out.push({ tipo: 'circulo', pts: [P(L / 3, 0)], r: L / 3, abierta: ab });
-    else if (tipo === 'cuadrado') out.push({ tipo: 'relleno', pts: [P(0, W * 0.8), P(0, -W * 0.8), P(L * 0.8, -W * 0.8), P(L * 0.8, W * 0.8)], abierta: ab });
-    else if (tipo === 'to') out.push({ tipo: 'linea', pts: [P(L * 0.8, W), P(0, 0), P(L * 0.8, -W)] });
-    else if (tipo === 'triangulo') out.push({ tipo: 'relleno', pts: [P(L, W), P(0, 0), P(L, -W)], abierta: ab });
-    else if (tipo === 'kite') out.push({ tipo: 'relleno', pts: [P(L * 0.75, W), P(0, 0), P(L * 0.75, -W), P(L, 0)], abierta: ab });
-    else out.push({ tipo: 'relleno', pts: tipo === 'latex' ? [P(L, W), P(0, 0), P(L, -W)] : [P(L, W), P(0, 0), P(L, -W), P(L * 0.7, 0)], abierta: ab });
-  };
-  // final
-  const ult = segs[segs.length - 1];
-  const finP = ult[ult.length - 1];
-  const antes = ult[0] === 'C' ? (dist(ult[2], finP) > 1e-6 ? ult[2] : ult[1]) : (segs[segs.length - 2] ? segs[segs.length - 2][segs[segs.length - 2].length - 1] : null);
-  if (antes) hacer(e.flechaF, finP, { x: finP.x - antes.x, y: finP.y - antes.y });
-  // principio
-  const k = segs.findIndex((s) => s[0] !== 'M');
-  if (k > 0) {
-    const p0 = segs[k - 1][1], s1 = segs[k];
-    const sig = s1[0] === 'C' ? (dist(s1[1], p0) > 1e-6 ? s1[1] : s1[2]) : s1[1];
-    hacer(e.flechaI, p0, { x: p0.x - sig.x, y: p0.y - sig.y });
-  }
-  return out;
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ── SVG ────────────────────────────────────────────────────────────────
 
-const n2 = (v) => +v.toFixed(2);
+const n2 = (v) => +(+v).toFixed(2);
 const pathD = (segs) => segs.map((s) => {
   if (s[0] === 'Z') return 'Z';
   return s[0] + ' ' + s.slice(1).map((p) => `${n2(p.x)} ${n2(-p.y)}`).join(' ');
 }).join(' ');
 const col = (c) => (Array.isArray(c) ? hex(c) : '#000');
 
-/**
- * Resultado de interpretarTikz → texto SVG.
- * @param {object} res
- * @param {object} op  { ancho: % del ancho disponible (0 = tamaño natural), vista: {x0,y0,x1,y1} fija (para la herramienta de dibujo) }
- */
 let serieSvg = 0;
 
 /** <pattern> de SVG para una trama de TikZ. Las coordenadas del SVG tienen la y hacia abajo. */
@@ -2241,15 +2709,15 @@ function defPatron(id, p, color) {
     case 'Dots': case 'Stars': return puntos(p.dist, p.ang, p.radio);
     case 'horizontal lines': return lineas(3, 0, 0.4);
     case 'vertical lines': return lineas(3, 90, 0.4);
-    case 'north east lines': return lineas(2.4, 45, 0.4);
-    case 'north west lines': return lineas(2.4, -45, 0.4);
+    case 'north east lines': return lineas(2.1213, 45, 0.4);
+    case 'north west lines': return lineas(2.1213, -45, 0.4);
     case 'grid': return lineas(3, 0, 0.4, true);
-    case 'crosshatch': return lineas(2.4, 45, 0.4, true);
+    case 'crosshatch': return lineas(2.1213, 45, 0.4, true);
     case 'dots': case 'fivepointed stars': case 'sixpointed stars': return puntos(3, 0, 0.5);
     case 'crosshatch dots': return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="3" height="3"><circle cx="0.75" cy="0.75" r="0.5" fill="${C}"/><circle cx="2.25" cy="2.25" r="0.5" fill="${C}"/></pattern>`;
     case 'checkerboard': return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="6" height="6"><rect width="3" height="3" fill="${C}"/><rect x="3" y="3" width="3" height="3" fill="${C}"/></pattern>`;
     case 'bricks': return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="12" height="6"><path d="M 0 0 H 12 M 0 3 H 12 M 0 0 V 3 M 6 3 V 6" stroke="${C}" stroke-width="0.4" fill="none"/></pattern>`;
-    default: return lineas(2.4, 45, 0.4);
+    default: return lineas(2.1213, 45, 0.4);
   }
 }
 /** Degradado de SVG para shading (axis, radial, ball). */
@@ -2283,7 +2751,7 @@ export function tikzASvg(res, { ancho = 0, vista = null, clase = 'tikz-svg' } = 
   const cache = new Map();
   const usar = (clave, crear) => { if (cache.has(clave)) return cache.get(clave); const id = pref + (++nDef); defs.push(crear(id)); cache.set(clave, id); return id; };
   const idClip = new Map();
-  for (const el of res.elementos) if (el.k === 'clip') { const id = pref + 'c' + el.id; idClip.set(el.id, id); defs.push(`<clipPath id="${id}"><path d="${pathD(el.segs)}"/></clipPath>`); }
+  for (const el of res.elementos) if (el.k === 'clip') { const id = pref + 'c' + el.id; idClip.set(el.id, id); defs.push(`<clipPath id="${id}"><path d="${pathD(el.segs)}"${el.par ? ' clip-rule="evenodd"' : ''}/></clipPath>`); }
   const rellenoDe = (e) => {
     if (e.sombreado && e.rellenar) return `fill="url(#${usar('s' + JSON.stringify(e.sombreado), (id) => defSombreado(id, e.sombreado))})"${e.opacRel < 1 ? ` fill-opacity="${e.opacRel}"` : ''}`;
     return e.rellenar ? `fill="${col(e.rellenar)}"${e.opacRel < 1 ? ` fill-opacity="${e.opacRel}"` : ''}` : 'fill="none"';
@@ -2294,6 +2762,9 @@ export function tikzASvg(res, { ancho = 0, vista = null, clase = 'tikz-svg' } = 
     for (const id of [...(e.clips || [])].reverse()) { const cid = idClip.get(id); if (cid) t = `<g clip-path="url(#${cid})">${t}</g>`; }
     return t;
   };
+  // los puntos («dotted») son cuadraditos del grosor de la línea, como en TikZ
+  const guiones = (e) => (e.dash && e.dibujar ? ` stroke-dasharray="${e.dash.map((x) => n2(x || Math.max(e.lw, 0.3))).join(' ')}"` : '');
+  const remate = (e) => `${e.cap ? ` stroke-linecap="${e.cap}"` : ''}${e.join ? ` stroke-linejoin="${e.join}"` : ''}`;
   let o = '';
   for (const el of res.elementos) {
     if (el.k === 'camino') {
@@ -2302,22 +2773,24 @@ export function tikzASvg(res, { ancho = 0, vista = null, clase = 'tikz-svg' } = 
       const d = pathD(el.segs);
       const lw = e.doble ? 2 * e.lw + (e.dobleDist || 0.6) : e.lw;
       const stroke = e.dibujar ? `stroke="${col(e.dibujar)}" stroke-width="${n2(lw)}"${e.opacDib < 1 ? ` stroke-opacity="${e.opacDib}"` : ''}` : 'stroke="none"';
-      const dash = e.dash && e.dibujar ? ` stroke-dasharray="${e.dash.map((x) => n2(x || 0.01)).join(' ')}"${e.dash.includes(0) && !e.cap ? ' stroke-linecap="round"' : ''}` : '';
-      const extra = `${e.cap ? ` stroke-linecap="${e.cap}"` : ''} stroke-linejoin="${e.join || 'round'}"${e.reglaPar ? ' fill-rule="evenodd"' : ''}`;
-      if (!e.sinTrazo) {
+      const dash = guiones(e), extra = remate(e), regla = e.reglaPar ? ' fill-rule="evenodd"' : '';
+      if (!e.sinTrazo && !el.soloCaja) {
         const pat = patronDe(e);
-        if (pat) {
-          if (e.rellenar) t += `<path d="${d}" ${rellenoDe(e)} stroke="none"${extra}/>`;
-          t += `<path d="${d}" ${pat} stroke="none"${extra}/>`;
-          if (e.dibujar) t += `<path d="${d}" fill="none" ${stroke}${dash}${extra}/>`;
-        } else t += `<path d="${d}" ${rellenoDe(e)} ${stroke}${dash}${extra}/>`;
-        if (e.doble && e.dibujar) t += `<path d="${d}" fill="none" stroke="${col(e.doble)}" stroke-width="${n2(e.dobleDist || 0.6)}"${extra}/>`;
+        if (e.sombra) t += `<path d="${d}" transform="translate(${n2(e.sombra.dx)} ${n2(-e.sombra.dy)})" fill="#808080" fill-opacity="${e.sombra.op}" stroke="none"/>`;
+        const dt = el.segsTrazo ? pathD(el.segsTrazo) : d; // trazo acortado donde empiezan las puntas
+        const partido = pat || (el.segsTrazo && e.rellenar);
+        if (partido) {
+          if (e.rellenar) t += `<path d="${d}" ${rellenoDe(e)} stroke="none"${regla}/>`;
+          if (pat) t += `<path d="${d}" ${pat} stroke="none"${regla}/>`;
+          if (e.dibujar) t += `<path d="${dt}" fill="none" ${stroke}${dash}${extra}/>`;
+        } else if (e.rellenar || e.dibujar) t += `<path d="${dt}" ${rellenoDe(e)} ${stroke}${dash}${extra}${regla}/>`;
+        if (e.doble && e.dibujar) t += `<path d="${dt}" fill="none" stroke="${col(e.doble)}" stroke-width="${n2(e.dobleDist || 0.6)}"${extra}/>`;
       }
+      const op = e.opacDib < 1 ? ` opacity="${e.opacDib}"` : '';
       for (const p of el.puntas || []) {
-        const color = col(e.dibujar);
-        if (p.tipo === 'relleno') t += `<path d="M ${p.pts.map((q) => `${n2(q.x)} ${n2(-q.y)}`).join(' L ')} Z" fill="${p.abierta ? 'none' : color}" stroke="${color}" stroke-width="${n2(p.abierta ? e.lw : e.lw / 2)}" stroke-linejoin="round"/>`;
-        else if (p.tipo === 'circulo') t += `<circle cx="${n2(p.pts[0].x)}" cy="${n2(-p.pts[0].y)}" r="${n2(p.r)}" fill="${p.abierta ? 'none' : color}"${p.abierta ? ` stroke="${color}" stroke-width="${n2(e.lw)}"` : ''}/>`;
-        else t += `<path d="M ${p.pts.map((q) => `${n2(q.x)} ${n2(-q.y)}`).join(' L ')}" fill="none" stroke="${color}" stroke-width="${n2(e.lw)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        const color = col(p.color || e.dibujar), dp = pathD(p.segs);
+        if (p.rel && !p.abierta) t += `<path d="${dp}" fill="${p.relleno ? col(p.relleno) : color}" stroke="none"${op}/>`;
+        else t += `<path d="${dp}" fill="none" stroke="${color}" stroke-width="${n2(p.tr || e.lw)}"${p.redondo ? ' stroke-linecap="round" stroke-linejoin="round"' : ''}${op}/>`;
       }
       o += envolver(e, t);
     } else if (el.k === 'nodo') {
@@ -2325,19 +2798,32 @@ export function tikzASvg(res, { ancho = 0, vista = null, clase = 'tikz-svg' } = 
       const cx = el.x, cy = -el.y;
       let t = '';
       if (e.dibujar || e.rellenar || e.patron) {
-        const attrs = `${rellenoDe(e)} ${e.dibujar ? `stroke="${col(e.dibujar)}" stroke-width="${n2(e.lw)}"${e.opacDib < 1 ? ` stroke-opacity="${e.opacDib}"` : ''}` : 'stroke="none"'}${e.dash && e.dibujar ? ` stroke-dasharray="${e.dash.map((x) => n2(x || 0.01)).join(' ')}"` : ''}`;
-        let forma;
-        if (el.poly) forma = (a) => `<path d="M ${el.poly.map((q) => `${n2(cx + q.x)} ${n2(cy - q.y)}`).join(' L ')} Z" ${a} stroke-linejoin="round"/>`;
-        else if (el.forma === 'circle') forma = (a) => `<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(el.w / 2)}" ${a}/>`;
-        else if (el.forma === 'ellipse') forma = (a) => `<ellipse cx="${n2(cx)}" cy="${n2(cy)}" rx="${n2(el.w / 2)}" ry="${n2(el.h / 2)}" ${a}/>`;
-        else if (el.forma === 'diamond') forma = (a) => `<path d="M ${n2(cx)} ${n2(cy - el.h / 2)} L ${n2(cx + el.w / 2)} ${n2(cy)} L ${n2(cx)} ${n2(cy + el.h / 2)} L ${n2(cx - el.w / 2)} ${n2(cy)} Z" ${a}/>`;
-        else forma = (a) => `<rect x="${n2(cx - el.w / 2)}" y="${n2(cy - el.h / 2)}" width="${n2(el.w)}" height="${n2(el.h)}"${e.redondeo ? ` rx="${n2(e.redondeo)}"` : ''} ${a}/>`;
-        t += forma(attrs);
-        const pat = patronDe(e);
-        if (pat) t += forma(`${pat} stroke="none"`);
-        if (e.doble && e.dibujar) t += forma(`fill="none" stroke="${col(e.doble)}" stroke-width="${n2(e.dobleDist || 0.6)}"`);
+        const trazo = (lw2) => `${e.dibujar ? `stroke="${col(e.dibujar)}" stroke-width="${n2(lw2)}"${e.opacDib < 1 ? ` stroke-opacity="${e.opacDib}"` : ''}` : 'stroke="none"'}${guiones(e)}${remate(e)}`;
+        const w = el.w / 2, h = el.h / 2;
+        let forma, detalle = '';
+        if (el.poly) forma = (a) => `<path d="${pathD(e.redondeo && el.forma !== 'cloud' ? redondearEsquinas(el.poly.map((q, k) => [k ? 'L' : 'M', { x: cx + q.x, y: -cy + q.y }]).concat([['Z']]), e.redondeo) : el.poly.map((q, k) => [k ? 'L' : 'M', { x: cx + q.x, y: -cy + q.y }]).concat([['Z']]))}" ${a}/>`;
+        else if (el.forma === 'circle') forma = (a) => `<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(w)}" ${a}/>`;
+        else if (el.forma === 'ellipse') forma = (a) => `<ellipse cx="${n2(cx)}" cy="${n2(cy)}" rx="${n2(w)}" ry="${n2(h)}" ${a}/>`;
+        else if (el.forma === 'diamond') forma = (a) => `<path d="M ${n2(cx)} ${n2(cy - h)} L ${n2(cx + w)} ${n2(cy)} L ${n2(cx)} ${n2(cy + h)} L ${n2(cx - w)} ${n2(cy)} Z" ${a}/>`;
+        else if (el.forma === 'cylinder' && el.cil) {
+          const r = el.cil.ry;
+          if (el.cil.pie) { forma = (a) => `<path d="M ${n2(cx - w)} ${n2(cy - h + r)} A ${n2(w)} ${n2(r)} 0 0 1 ${n2(cx + w)} ${n2(cy - h + r)} V ${n2(cy + h - r)} A ${n2(w)} ${n2(r)} 0 0 1 ${n2(cx - w)} ${n2(cy + h - r)} Z" ${a}/>`; detalle = `M ${n2(cx - w)} ${n2(cy - h + r)} A ${n2(w)} ${n2(r)} 0 0 0 ${n2(cx + w)} ${n2(cy - h + r)}`; }
+          else { forma = (a) => `<path d="M ${n2(cx + w - r)} ${n2(cy - h)} A ${n2(r)} ${n2(h)} 0 0 1 ${n2(cx + w - r)} ${n2(cy + h)} H ${n2(cx - w + r)} A ${n2(r)} ${n2(h)} 0 0 1 ${n2(cx - w + r)} ${n2(cy - h)} Z" ${a}/>`; detalle = `M ${n2(cx + w - r)} ${n2(cy - h)} A ${n2(r)} ${n2(h)} 0 0 0 ${n2(cx + w - r)} ${n2(cy + h)}`; }
+        } else if (/out$/.test(el.forma)) forma = (a) => `<path d="M ${n2(cx - w)} ${n2(cy + h)} L ${n2(cx + w)} ${n2(cy - h)}${el.forma === 'cross out' ? ` M ${n2(cx - w)} ${n2(cy - h)} L ${n2(cx + w)} ${n2(cy + h)}` : ''}" ${a}/>`;
+        else forma = (a) => `<rect x="${n2(cx - w)}" y="${n2(cy - h)}" width="${n2(el.w)}" height="${n2(el.h)}"${e.redondeo ? ` rx="${n2(Math.min(e.redondeo, w, h))}"` : ''} ${a}/>`;
+        if (el.forma !== 'ground') {
+          if (e.sombra) t += forma(`fill="#808080" fill-opacity="${e.sombra.op}" stroke="none" transform="translate(${n2(e.sombra.dx)} ${n2(-e.sombra.dy)})"`);
+          t += forma(`${rellenoDe(e)} ${trazo(e.doble ? 2 * e.lw + e.dobleDist : e.lw)}`);
+          const pat = patronDe(e);
+          if (pat) t += forma(`${pat} stroke="none"`);
+          if (e.doble && e.dibujar) t += forma(`fill="none" stroke="${col(e.doble)}" stroke-width="${n2(e.dobleDist || 0.6)}"`);
+          if (detalle) t += `<path d="${detalle}" fill="none" ${trazo(e.lw)}/>`;
+        }
       }
-      if (el.html) {
+      if (el.texto && el.texto.svg) {
+        const svg = el.texto.svg(col(e.texto));
+        t += `<g transform="translate(${n2(cx + (el.tdx || 0) - el.texto.w / 2)} ${n2(cy - (el.tdy || 0) - (el.texto.alto + el.texto.prof) / 2 + el.texto.alto)})"${e.opacTxt < 1 ? ` opacity="${e.opacTxt}"` : ''}>${svg}</g>`;
+      } else if (el.html) {
         const tw = Math.max(el.w, 4) + 40, th = Math.max(el.h, e.fuente * 1.3) + 4;
         const fam = e.mono ? "'LMmono',monospace" : e.sans ? 'system-ui,sans-serif' : "'LM','Latin Modern Roman',serif";
         const est = `width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:${/left/.test(e.alinear) ? 'left' : /right/.test(e.alinear) ? 'right' : 'center'};font:${e.cursiva ? 'italic ' : ''}${e.negrita ? 700 : 400} ${n2(e.fuente)}px/1.2 ${fam};color:${col(e.texto)};${e.opacTxt < 1 ? `opacity:${e.opacTxt};` : ''}${e.anchoTexto ? '' : 'white-space:nowrap;'}`;
@@ -2347,12 +2833,12 @@ export function tikzASvg(res, { ancho = 0, vista = null, clase = 'tikz-svg' } = 
       o += envolver(e, t);
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="${clase}" viewBox="${n2(x0)} ${n2(y0)} ${n2(w)} ${n2(h)}" ${tam} style="max-width:100%;height:auto;overflow:visible">${defs.length ? `<defs>${defs.join('')}</defs>` : ''}${o}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="${clase}" viewBox="${n2(x0)} ${n2(y0)} ${n2(w)} ${n2(h)}" ${tam} stroke-miterlimit="10" style="max-width:100%;height:auto;overflow:visible">${defs.length ? `<defs>${defs.join('')}</defs>` : ''}${o}</svg>`;
 }
 
 /** Atajo: código → { svg, avisos, caja }. */
-export function tikzSvg(src, { opc = '', medir = null, ancho = 0 } = {}) {
-  const r = interpretarTikz(src, { opc, medir });
+export function tikzSvg(src, { opc = '', medir = null, mate = null, ancho = 0 } = {}) {
+  const r = interpretarTikz(src, { opc, medir, mate });
   return { svg: tikzASvg(r, { ancho }), avisos: r.avisos, caja: r.caja, res: r };
 }
 

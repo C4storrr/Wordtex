@@ -1,0 +1,14 @@
+\begin{tikzpicture}[scale=1.2]
+\begin{scope}
+\clip (0,0) circle (1.4);
+\fill[orange!40] (1.2,0) circle (1.4);
+\end{scope}
+\draw (0,0) circle (1.4) node[left=4mm] {$A$};
+\draw (1.2,0) circle (1.4) node[right=4mm] {$B$};
+\node at (0.6,0) {$A\cap B$};
+\begin{scope}[xshift=5cm]
+\fill[even odd rule, green!30] (0,0) circle (1.2) (0,0) circle (0.6);
+\draw[very thick, ->] (0:1.2) arc (0:270:1.2); \draw (0,0) -- (60:1.2) node[midway, sloped, fill=white, inner sep=1pt] {$R$};
+\draw[thick, rounded corners] (-1.5,-1.5) -- (1.5,-1.5) -- (1.5,1.5) -- (-1.5,1.5) -- cycle;
+\end{scope}
+\end{tikzpicture}

@@ -1,0 +1,12 @@
+\begin{tikzpicture}[node distance=8mm and 14mm, block/.style={rectangle, draw, rounded corners, fill=blue!10, minimum width=2.8cm, minimum height=9mm, align=center}, dec/.style={diamond, draw, aspect=2, fill=orange!20, align=center, inner sep=1pt}, >=Stealth]
+\node[block] (ini) {Datos de entrada};
+\node[block, below=of ini] (cal) {Calcular\\ $V = Q/A$};
+\node[dec, below=of cal] (d) {¿$F_r < 1$?};
+\node[block, right=of d] (sup) {Flujo\\ supercrítico};
+\node[block, below=of d] (sub) {Flujo subcrítico};
+\draw[->] (ini) -- (cal);
+\draw[->] (cal) -- (d);
+\draw[->] (d) -- node[above] {No} (sup);
+\draw[->] (d) -- node[left] {Sí} (sub);
+\draw[->] (sup) |- (ini);
+\end{tikzpicture}

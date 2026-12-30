@@ -38,9 +38,10 @@ test('intérprete: posiciones relativas, nodos con nombre y librería positionin
   const r = interpretarTikz('\\node[draw] (a) at (0,0) {A};\n\\node[draw, right=of a] (b) {B};\n\\draw[->] (a) -- (b);');
   assert.deepEqual(r.avisos, []);
   const [a, b] = r.elementos.filter((e) => e.k === 'nodo');
-  assert.ok(Math.abs((b.x - b.w / 2) - (a.x + a.w / 2) - 28.45) < 0.1); // 1cm entre bordes
+  // 1cm entre bordes, más el «outer sep» de TikZ (medio grosor de línea por nodo)
+  assert.ok(Math.abs((b.x - b.w / 2) - (a.x + a.w / 2) - 28.45 - 0.4) < 0.05);
   const linea = r.elementos.find((e) => e.k === 'camino');
-  assert.ok(Math.abs(linea.segs[0][1].x - (a.x + a.w / 2)) < 0.1); // empieza en el borde de A
+  assert.ok(Math.abs(linea.segs[0][1].x - (a.x + a.w / 2) - 0.2) < 0.05); // empieza en el borde de A
 });
 
 test('intérprete: lo que no entiende es un aviso, nunca un error', () => {
@@ -66,7 +67,7 @@ test('librerías emuladas: patterns, decorations, shadings, clip, arrows.meta', 
   assert.equal(pat.est.rellenar, null); // \fill con pattern: solo la trama
   const resorte = r.elementos.filter((e) => e.k === 'camino')[1];
   assert.ok(resorte.segs.length > 50);
-  const flecha = r.elementos.find((e) => e.est && e.est.flechaF && e.est.flechaF.t === 'stealth');
+  const flecha = r.elementos.find((e) => e.est && e.est.flechaF && e.est.flechaF.t === 'Stealth');
   assert.ok(Math.abs(flecha.est.flechaF.largo - 8.54) < 0.05);
 });
 

@@ -1,0 +1,6 @@
+\begin{tikzpicture}
+\point{a}{0}{0} \point{b}{5}{0}
+\beam{4}{a}{b} \support{1}{a} \support{2}{b}
+\internalforces{a}{b}{0}{0}[-1][blue]
+\influenceline{a}{b}{0.5}
+\end{tikzpicture}

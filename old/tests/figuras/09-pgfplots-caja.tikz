@@ -1,0 +1,6 @@
+\begin{tikzpicture}
+\begin{axis}[xlabel={Humedad $w$ (\%)}, ylabel={$\gamma_d$ (kN/m$^3$)}, title={Ensayo Proctor}, grid=both, xmin=6, xmax=20, ymin=16, ymax=19]
+\addplot[mark=*, blue, smooth] coordinates {(8,16.8) (10,17.6) (12,18.3) (14,18.1) (16,17.4) (18,16.6)};
+\addplot[dashed, red, domain=12:20] {100*0.26/x*8.6};
+\end{axis}
+\end{tikzpicture}
