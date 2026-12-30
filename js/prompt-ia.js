@@ -55,21 +55,35 @@ NOTACIÓN MATEMÁTICA (MathJax)
 - En JSON la barra invertida va DOBLE: \\\\( \\\\sigma \\\\) \\\\dfrac \\\\int, etc.
 
 DIAGRAMAS TikZ — QUÉ FUNCIONA EN ESTA PÁGINA
-El navegador convierte el TikZ a SVG con un intérprete propio (no compila LaTeX).
-Para que el dibujo salga fiel, usa SOLO estas instrucciones y mantén la figura en 2D:
-- Líneas y caminos: \\\\draw, \\\\fill, \\\\filldraw, con -- -| |- y cycle.
-- Formas: rectangle, circle, ellipse, arc, grid.
-- Nodos y texto: \\\\node[...]{...}, \\\\coordinate, anclas (above, below, left, right).
-- Flechas y cotas: ->, <-, <->, con [thick]/[very thick] y etiquetas node[right]{$P$}.
-- Curvas suaves: .. controls .. o to[out=..,in=..] / to[bend left].
-- Colores de xcolor (red, blue, teal, red!30!blue), opacidad, discontinuas (dashed),
-  esquinas redondeadas (rounded corners), scale/rotate y \\\\foreach.
-EVITA (el intérprete los aproxima o los ignora, y el dibujo puede salir mal):
-- Librerías o paquetes externos (\\\\usetikzlibrary, patterns, decorations, 3d, pgfplots).
-- Rellenos con tramas, degradados, sombras y efectos.
-- Diagramas 3D o proyecciones.
-Escribe SOLO el interior del tikzpicture (sin \\\\begin/\\\\end); el bloque completo
-también se acepta. Escape JSON: cada barra invertida va DOBLE y los saltos como \\n.
+El navegador convierte el TikZ a SVG con un intérprete propio (no compila LaTeX) que ya
+trae las librerías de abajo: NO hace falta \\\\usetikzlibrary (si lo pones, se ignora).
+- Caminos: \\\\draw, \\\\fill, \\\\filldraw, \\\\path con -- -| |- cycle, rectangle, circle, ellipse,
+  arc, grid, .. controls .., to[out=..,in=..], to[bend left], sin, cos, parabola y plot.
+- Nodos: \\\\node[...]{...}, \\\\coordinate, above/below/left/right, above=of a, label, sloped, rotate.
+- Flechas (arrows.meta): ->, <->, -{Stealth}, -{Latex[length=3mm]}, -{Triangle[open]},
+  >=Stealth y shorten >=2pt.
+- Apoyos, muros y suelos (patterns): \\\\fill[pattern=north east lines] (-0.3,-1) rectangle (0,1);
+  también crosshatch, dots, grid, horizontal lines y pattern color=blue.
+- Resortes, ondas y llaves (decorations):
+  \\\\draw[decorate, decoration={coil, amplitude=4pt, segment length=4pt}] (0,0) -- (2,0);
+  también zigzag, snake y bumps; brace (con mirror y raise) para cotas con llave; flechas a mitad
+  de camino con postaction={decorate}, decoration={markings, mark=at position 0.5 with {\\\\arrow{Stealth}}}.
+- Ángulos (angles y quotes): \\\\pic[draw, ->, "$\\\\theta$", angle radius=8mm] {angle = A--B--C};
+  y \\\\pic[draw] {right angle = A--B--C}; (A, B, C son \\\\coordinate con nombre).
+- Formas (shapes.geometric): circle, ellipse, diamond, regular polygon, isosceles triangle,
+  trapezium, star y semicircle.
+- Sombreados: \\\\shade[ball color=red], top color/bottom color, left color/right color.
+- 3D sencillo: coordenadas (x,y,z), o \\\\tdplotsetmaincoords{70}{110} con [tdplot_main_coords].
+- \\\\clip, double, line width, dashed, dotted, opacity, rounded corners, scale, rotate, \\\\foreach,
+  \\\\pgfmathsetmacro y colores de xcolor (red, blue, teal, red!30!blue).
+- Gráficas (pgfplots básico): \\\\begin{axis}[xlabel={$x$}, ylabel={$y$}, grid=major,
+  axis lines=left, domain=0:2] \\\\addplot[blue, thick] {x^2}; \\\\addplot coordinates {(0,0) (1,2)};
+  \\\\addlegendentry{...} \\\\end{axis}. Las funciones trigonométricas usan grados: sin(x), cos(deg(x)).
+EVITA (no se dibujan o salen aproximados):
+- \\\\matrix, otros \\\\pic, \\\\addplot3, fill between, drop shadow, \\\\pgfplotstableread, let e intersections.
+Si el diagrama usa \\\\tdplotsetmaincoords o pgfplots, escribe el bloque completo
+\\\\begin{tikzpicture} ... \\\\end{tikzpicture}; si no, basta con el interior. Escape JSON: cada barra
+invertida va DOBLE y los saltos como \\n.
 
 REGLAS DE FORMATO
 - JSON válido y estándar: comillas dobles, comas correctas, sin comas finales sobrantes.
@@ -91,7 +105,7 @@ EJEMPLO DE SALIDA (sigue este estilo exactamente)
     "tema": "Flexión",
     "dificultad": "media",
     "enunciado": "Una viga en voladizo de longitud L = 3 m soporta una carga puntual P = 5 kN en su extremo libre. Determine el momento flector máximo.",
-    "diagrama": "\\\\draw[thick] (0,0) -- (5,0);\\n\\\\draw (-0.4,-0.6) -- (-0.4,0.6);\\n\\\\draw[->,very thick] (5,1.2) -- (5,0.1) node[right]{$P$};\\n\\\\draw[<->] (0,-0.9) -- (5,-0.9) node[below]{$L$};",
+    "diagrama": "\\\\draw[thick] (0,0) -- (5,0);\\n\\\\fill[pattern=north east lines] (-0.3,-0.6) rectangle (0,0.6);\\n\\\\draw (0,-0.6) -- (0,0.6);\\n\\\\draw[->,very thick] (5,1.2) -- (5,0.1) node[right]{$P$};\\n\\\\draw[<->] (0,-0.9) -- (5,-0.9) node[below]{$L$};",
     "respuesta": "El momento máximo está en el empotramiento:\\n\\\\( M_{max} = P L = 5 \\\\times 3 = 15\\\\ \\\\text{kN·m} \\\\)",
     "fuente": "Beer & Johnston, Mecánica de Materiales"
   }
