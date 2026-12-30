@@ -8,7 +8,7 @@
 //                                                    listas dentro de listas, y las tablas las tienen)
 //   documentos/{did}/presencia/{uid} { nombre, color, bloque, ts }
 
-import { firebaseConfig, opciones } from './firebase-config.js?v=2026.11.07-p';
+import { firebaseConfig, opciones } from '../firebase-config.js?v=2026.11.07-p';
 import { cfgPorDefecto, sanearCfg, sanearBiblio, sanearBloque, nuevoId } from './modelo.js?v=2026.11.07-p';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
