@@ -94,6 +94,22 @@ Puedes subir una **lista** de problemas, un **único** problema, o un objeto `{ 
 - **Fórmulas:** LaTeX entre `\( ... \)` (en línea) o `\[ ... \]` (centradas), renderizadas con [MathJax](https://www.mathjax.org/). En JSON la barra invertida va **doble**: `\\( \\sigma = P/A \\)`.
 - **Diagramas:** el valor de `diagrama` / `diagrama_respuesta` es código TikZ que el intérprete incluido en el repositorio convierte directamente a SVG. No requiere un motor externo ni una descarga WebAssembly. Escribe solo el interior del `tikzpicture`; también se aceptan bloques completos. Soporta las instrucciones habituales de dibujo y muestra avisos cuando aproxima una función avanzada.
 
+  Librerías que el intérprete emula (no hace falta `\usetikzlibrary`):
+
+  | Librería | Qué se puede usar |
+  |---|---|
+  | `arrows.meta` | `-{Stealth}`, `-{Latex[length=3mm,width=2mm]}`, `-{Triangle[open]}`, `>=Stealth`, `shorten >=2pt` |
+  | `patterns` / `patterns.meta` | `pattern=north east lines`, `crosshatch`, `dots`, `grid`, `bricks`…, `pattern color=…`, `Lines[angle=…,distance=…]` (apoyos, muros, suelos) |
+  | `decorations` | `coil` (resortes), `zigzag`, `snake`, `bumps`, `saw`, `random steps`, `brace` (con `mirror`, `raise`), `markings` con `\arrow` y `\node`, `pre/post length` |
+  | `shadings` | `\shade`, `ball color`, `top/bottom/middle color`, `left/right color`, `inner/outer color`, `shading angle` |
+  | `shapes.geometric` | `regular polygon`, `isosceles triangle`, `trapezium`, `star`, `semicircle` (con sus anclas: `corner 1`, `apex`…) |
+  | `angles`, `quotes` | `\pic[draw, "$\theta$", angle radius=8mm] {angle = A--B--C}`, `{right angle = A--B--C}`, `"texto"` en nodos y en `to`/`edge` |
+  | 3D, `tikz-3dplot` | coordenadas `(x,y,z)`, vectores `x={(…)}`, `y=`, `z=`, `\tdplotsetmaincoords{θ}{φ}` + `tdplot_main_coords` |
+  | `pgfplots` (básico) | `\begin{axis}` (también `semilogyaxis`, `loglogaxis`) con `\addplot` de funciones, paramétricas, `coordinates` y `table`, `axis lines=box/left/middle`, `grid`, `xlabel`, `ylabel`, `title`, leyendas, `\closedcycle`, `axis cs:` |
+  | Otros | `\clip` real, `double`, `line cap`, `even odd rule`, `sin`/`cos`/`parabola`, marcas de `plot` (`mark=*`, `o`, `x`, `square*`…), nodos girados (`rotate`, `sloped`) |
+
+  Lo que sigue sin dibujarse (y avisa): `\matrix`, otros `\pic`, `\addplot3`, `fill between`, sombras (`drop shadow`), `let` e `intersections`.
+
 Para generar los JSON con una IA, usa el prompt de [`PROMPT_IA.md`](PROMPT_IA.md).
 
 ## Estructura del proyecto

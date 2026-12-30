@@ -44,7 +44,7 @@ test('intérprete: posiciones relativas, nodos con nombre y librería positionin
 });
 
 test('intérprete: lo que no entiende es un aviso, nunca un error', () => {
-  const r = interpretarTikz('\\shade[ball color=red] (0,0) circle (1);\n\\pic {angle};\n\\draw (0,0) -- (noexiste);\n\\draw[decorate] (0,0) -- (1,0);\n\\draw (');
+  const r = interpretarTikz('\\matrix {a \\\\ b};\n\\pic {angle};\n\\draw (0,0) -- (noexiste);\n\\draw[decorate, decoration={ticks}] (0,0) -- (1,0);\n\\draw (');
   assert.ok(r.avisos.length >= 4);
   const piezas = ['\\draw', '\\node', '(', ')', '{', '}', '[', ']', '--', ';', 'circle', 'arc', '\\foreach', '\\x', 'in', '1', ',', ':', 'node', 'rectangle', '..', 'controls', '$', '\\\\', 'child', 'plot', 'grid', 'to', 'edge'];
   let semilla = 7;
@@ -53,6 +53,37 @@ test('intérprete: lo que no entiende es un aviso, nunca un error', () => {
     const src = Array.from({ length: 4 + Math.floor(azar() * 30) }, () => piezas[Math.floor(azar() * piezas.length)]).join(' ');
     assert.doesNotThrow(() => tikzASvg(interpretarTikz(src)), src);
   }
+});
+
+test('librerías emuladas: patterns, decorations, shadings, clip, arrows.meta', () => {
+  const r = interpretarTikz('\\fill[pattern=north east lines] (0,0) rectangle (1,1);\n\\draw[decorate, decoration={coil, amplitude=4pt, segment length=5pt}] (0,0) -- (3,0);\n\\shade[ball color=red] (2,2) circle (0.5);\n\\begin{scope}\\clip (0,0) circle (1); \\fill[red] (0,0) rectangle (2,2); \\end{scope}\n\\draw[-{Stealth[length=3mm]}] (0,0) -- (1,0);\n\\draw[decorate, decoration={brace, amplitude=5pt}] (0,-1) -- (2,-1);');
+  assert.deepEqual(r.avisos, []);
+  const svg = tikzASvg(r);
+  assert.match(svg, /<pattern /);
+  assert.match(svg, /<radialGradient /);
+  assert.match(svg, /<clipPath /);
+  const pat = r.elementos.find((e) => e.est && e.est.patron);
+  assert.equal(pat.est.rellenar, null); // \fill con pattern: solo la trama
+  const resorte = r.elementos.filter((e) => e.k === 'camino')[1];
+  assert.ok(resorte.segs.length > 50);
+  const flecha = r.elementos.find((e) => e.est && e.est.flechaF && e.est.flechaF.t === 'stealth');
+  assert.ok(Math.abs(flecha.est.flechaF.largo - 8.54) < 0.05);
+});
+
+test('librerías emuladas: shapes, angles, quotes, 3D y pgfplots', () => {
+  const r = interpretarTikz('\\node[draw, regular polygon, regular polygon sides=6] (h) {A};\n\\coordinate (A) at (2,0); \\coordinate (B) at (0,0); \\coordinate (C) at (0,2);\n\\pic[draw, "$\\theta$"] {angle = A--B--C};\n\\draw (0,0,0) -- (1,1,1);\n\\node[draw, "$m$" below] at (3,0) {x};');
+  assert.deepEqual(r.avisos, []);
+  const hex = r.elementos.find((e) => e.k === 'nodo' && e.poly);
+  assert.equal(hex.poly.length, 6);
+  assert.ok(r.elementos.filter((e) => e.k === 'nodo').length >= 4);
+  const td = interpretarTikz('\\tdplotsetmaincoords{70}{110}\n\\draw (0,0,0) -- (0,0,1);', { opc: 'tdplot_main_coords' });
+  assert.deepEqual(td.avisos, []);
+  const z = td.elementos[0].segs[1][1];
+  assert.ok(Math.abs(z.x) < 1e-6 && z.y > 26); // el eje z queda vertical
+  const ej = interpretarTikz('\\begin{axis}[xlabel=$x$, grid=major]\n\\addplot[blue, domain=0:2] {x^2};\n\\addlegendentry{$x^2$}\n\\end{axis}');
+  assert.deepEqual(ej.avisos, []);
+  assert.ok(ej.elementos.some((e) => e.k === 'clip'));
+  assert.match(tikzASvg(ej), /<clipPath /);
 });
 
 test('expresiones de pgfmath', () => {

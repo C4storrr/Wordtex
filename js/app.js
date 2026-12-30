@@ -2,7 +2,7 @@
 // Vistas: asignaturas → temas → problemas, más el modo estudio.
 
 import { iniciarStore, sanearProblema, sanearNombreTema, sanearEtiquetas, leerRespaldo } from './store.js?v=2026.12-pend';
-import { crearDiagramaTikZ, tipografiarMatematicas } from './render.js?v=2026.12-pend';
+import { crearDiagramaTikZ, tipografiarMatematicas } from './render.js?v=2026.12.30-librerias';
 import { avisar, confirmar, normalizar, esFavorito, alternarFavorito } from './ui.js?v=2026.11.22-mejoras';
 import { construirPrompt, analizarRespuestaIA } from './prompt-ia.js?v=2026.12-pend';
 import { registrarSesion, resumen as resumenEstadisticas, borrarEstadisticas } from './estadisticas.js?v=2026.12-pend';

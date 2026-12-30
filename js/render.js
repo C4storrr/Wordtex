@@ -4,7 +4,7 @@
 // SVG directamente en JavaScript: no depende de TikZJax, WebAssembly ni CDNs,
 // y devuelve avisos para las instrucciones que aproxima o no reconoce.
 
-import { tikzSvg } from '../old/tikz.js?v=2026.11.22-banco';
+import { tikzSvg } from '../old/tikz.js?v=2026.12.30-librerias';
 
 // ── Adaptación al tema claro/oscuro ──────────────────────────────────────
 // Antes los diagramas se invertían con un filtro CSS en modo oscuro, lo que
@@ -123,15 +123,35 @@ export function crearDiagramaTikZ(codigo) {
 }
 
 // Acepta tanto el contenido interior recomendado por el prompt como un bloque
-// completo \begin{tikzpicture}[opciones] ... \end{tikzpicture}. También quita
-// \usetikzlibrary: el intérprete local no necesita cargar librerías externas.
-function separarTikzpicture(codigo) {
+// completo \begin{tikzpicture}[opciones] ... \end{tikzpicture} (las opciones
+// pueden llevar corchetes anidados: >={Stealth[length=3mm]}). Lo que va antes
+// del bloque (\tdplotsetmaincoords, \pgfplotsset, \definecolor…) se conserva;
+// \usetikzlibrary, \usepgfplotslibrary y \usepackage se quitan: el intérprete
+// local ya trae esas librerías.
+export function separarTikzpicture(codigo) {
   let texto = String(codigo || '').trim();
-  texto = texto.replace(/\\usetikzlibrary\s*\{[^}]*\}/g, '').trim();
+  texto = texto.replace(/\\(?:usetikzlibrary|usepgfplotslibrary|usepackage)\s*(?:\[[^\]]*\])?\s*\{[^}]*\}/g, '').trim();
 
-  const bloque = /\\begin\s*\{tikzpicture\}\s*(?:\[([^\]]*)\])?([\s\S]*?)\\end\s*\{tikzpicture\}/.exec(texto);
-  if (bloque) return { src: bloque[2].trim(), opc: (bloque[1] || '').trim() };
-  return { src: texto, opc: '' };
+  const ini = /\\begin\s*\{tikzpicture\}/.exec(texto);
+  const fin = texto.lastIndexOf('\\end{tikzpicture}');
+  if (!ini || fin < ini.index) return { src: texto, opc: '' };
+  let j = ini.index + ini[0].length;
+  while (/\s/.test(texto[j] || '')) j++;
+  let opc = '';
+  if (texto[j] === '[') {
+    let prof = 0, k = j;
+    for (; k < texto.length; k++) {
+      const c = texto[k];
+      if (c === '\\') { k++; continue; }
+      if (c === '[' || c === '{') prof++;
+      else if (c === ']' || c === '}') { prof--; if (prof === 0 && c === ']') break; }
+    }
+    opc = texto.slice(j + 1, k);
+    j = k + 1;
+  }
+  const antes = texto.slice(0, ini.index).trim();
+  const cuerpo = texto.slice(j, fin).trim();
+  return { src: (antes ? antes + '\n' : '') + cuerpo, opc: opc.trim() };
 }
 
 // MathJax carga con defer. Esperamos a typesetPromise para no perder las
